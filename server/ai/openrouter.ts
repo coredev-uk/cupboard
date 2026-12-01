@@ -121,6 +121,10 @@ export function createOpenRouter(config: Config["openRouter"]): Ai {
         },
         // Only route to providers that honour the schema.
         provider: { require_parameters: true },
+        // Haiku 5.5 reasons by default, and its reasoning tokens count against max_tokens: a short
+        // structured answer would be cut off. These are extraction and planning calls; reasoning
+        // adds cost and seconds without helping them.
+        reasoning: { enabled: false },
       };
       if (web) {
         body.plugins = [
