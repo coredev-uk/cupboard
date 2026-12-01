@@ -117,7 +117,7 @@ export async function findRecipePage(
     name: "recipe_page",
     schema: webPickSchema,
     system:
-      "You pick one recipe web page from search results. Only choose a URL that appears in the search results, and only a page that is a single recipe (not a roundup, video or category page). UK sites preferred.",
+      "You pick one recipe web page from search results. Only choose a URL that appears in the search results, and only a page that is a single recipe (not a roundup, video, collection or category page) from a reputable recipe publisher or food magazine. UK sites preferred. If none qualifies, answer found false.",
     user: `Find the recipe page for "${title}". Search: ${searchQuery} recipe`,
     web: { engine: "exa", maxResults: 5, excludeDomains: RECIPE_SITE_BLOCKLIST },
     maxTokens: 500,
