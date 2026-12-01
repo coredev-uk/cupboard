@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/octo-sts/app/refs/heads/main/pkg/octosts/octosts.TrustPolicy.json
+# .github/workflows/renovate.yaml on main gets Renovate's App token. The pattern pins the owner by
+# its id; the repository's own id is matched by name only.
+issuer: https://token.actions.githubusercontent.com
+subject_pattern: repo:coredev-uk@64542347/cupboard@[0-9]+:ref:refs/heads/main
+claim_pattern:
+  workflow_ref: coredev-uk/cupboard/\.github/workflows/renovate\.yaml@refs/heads/main
+permissions:
+  checks: write
+  contents: write
+  issues: write
+  pull_requests: write
+  statuses: write
+  vulnerability_alerts: read
+  workflows: write

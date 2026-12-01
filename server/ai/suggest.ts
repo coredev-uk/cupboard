@@ -1,0 +1,170 @@
+import { z } from "zod";
+import { CATEGORIES, type Item, type Preference } from "../../shared/api.ts";
+import type { RecipeSummary, SchemaRecipe } from "../mealie.ts";
+import type { Ai } from "./openrouter.ts";
+
+export const ideasSchema = z.object({
+  ideas: z.array(
+    z.object({
+      title: z.string().min(1),
+      source: z.enum(["mealie", "web", "ai"]),
+      mealieSlug: z.string().nullable(),
+      searchQuery: z.string().nullable(),
+      summary: z.string(),
+      minutes: z.number().int(),
+      usesItemIds: z.array(z.number().int()),
+      mightNeed: z.array(z.string()),
+      toBuy: z.array(z.object({ name: z.string().min(1), category: z.enum(CATEGORIES) })),
+    }),
+  ),
+});
+export type RawIdea = z.infer<typeof ideasSchema>["ideas"][number];
+
+export interface SuggestContext {
+  today: string;
+  weekday: string;
+  dayType: "weeknight" | "weekend";
+  maxMinutes: number | null;
+  hint: string | null;
+  items: Item[];
+  useSoon: Item[];
+  preferences: Preference[];
+  recipes: RecipeSummary[];
+  recentMeals: string[];
+}
+
+const SYSTEM = `You suggest dinners for a UK household from what is in their kitchen, for Cupboard,
+their pantry app. British English, British ingredient names (courgette, coriander, mince).
+
+Return exactly 3 ideas, different from each other in style. For each:
+- source "mealie": a recipe from their Mealie library; mealieSlug must be one of the listed slugs,
+  copied exactly. Prefer these when one fits well.
+- source "web": a well-known dish best taken from a reputable recipe site; give a short
+  searchQuery for it (e.g. "BBC Good Food chicken thigh traybake"). mealieSlug null.
+- source "ai": a recipe you will write yourself; searchQuery and mealieSlug null.
+- usesItemIds: ids from the stock list that the dish uses. Build each idea around what is in stock,
+  and use near-date items first (listed under "use soon").
+- minutes: realistic total time. Respect the time limit when one is given.
+- toBuy: everyday ingredients the dish needs that are not in stock (or are gone) and are worth
+  putting on the weekly shopping list. Never staples. Never unusual spices or one-off edge-case ingredients.
+- mightNeed: a short note list of everything missing: the toBuy items plus any unusual spice or
+  edge-case ingredient (which only appear here). Never staples.
+- summary: one or two plain sentences on what it is and why it suits tonight.
+Never suggest anything containing a disliked food. Respect the household's notes. Avoid repeating
+recent meals.`;
+
+function line(item: Item): string {
+  return `- id ${item.id}: ${item.name} (${item.location}, ${item.level}${item.useBy ? `, use by ${item.useBy}` : ""})`;
+}
+
+export async function suggestIdeas(ai: Ai, context: SuggestContext): Promise<RawIdea[]> {
+  const byKind = (kind: Preference["kind"]) =>
+    context.preferences.filter((p) => p.kind === kind).map((p) => p.text);
+  const available = context.items.filter((item) => item.level !== "gone");
+  const limit =
+    context.maxMinutes === null
+      ? `No time limit (${context.dayType}).`
+      : `Time limit: ${context.maxMinutes} minutes in total (${context.dayType}).`;
+
+  const user = `Today is ${context.weekday} ${context.today}. ${limit}
+${context.hint ? `The household asked for: """${context.hint}"""` : "No particular request."}
+
+Use soon:
+${context.useSoon.map(line).join("\n") || "(nothing)"}
+
+In stock:
+${available.map(line).join("\n") || "(nothing tracked yet)"}
+
+Staples, always in and never ordered: ${byKind("staple").join(", ") || "(none listed; assume salt, pepper and cooking oil)"}
+Dislikes, never suggest: ${byKind("dislike").join(", ") || "(none)"}
+Notes: ${byKind("note").join("; ") || "(none)"}
+
+Mealie library:
+${context.recipes.map((r) => `- ${r.slug}: ${r.name}${r.totalTime ? ` (${r.totalTime})` : ""}`).join("\n") || "(empty)"}
+
+Recently picked: ${context.recentMeals.join(", ") || "(none)"}`;
+
+  const { value } = await ai.ask({ name: "meal_ideas", schema: ideasSchema, system: SYSTEM, user });
+  return value.ideas.slice(0, 3);
+}
+
+const webPickSchema = z.object({
+  found: z.boolean(),
+  url: z.string().nullable(),
+  title: z.string().nullable(),
+});
+
+const RECIPE_SITE_BLOCKLIST = [
+  "youtube.com",
+  "pinterest.com",
+  "pinterest.co.uk",
+  "tiktok.com",
+  "instagram.com",
+  "facebook.com",
+  "reddit.com",
+];
+
+/**
+ * Finds a real recipe page for a "web" idea through OpenRouter's web search (Exa). The URL must be
+ * one the search returned, so a made-up link never reaches Mealie's importer.
+ */
+export async function findRecipePage(
+  ai: Ai,
+  title: string,
+  searchQuery: string,
+): Promise<{ url: string; title: string } | null> {
+  const { value, citations } = await ai.ask({
+    name: "recipe_page",
+    schema: webPickSchema,
+    system:
+      "You pick one recipe web page from search results. Only choose a URL that appears in the search results, and only a page that is a single recipe (not a roundup, video or category page). UK sites preferred.",
+    user: `Find the recipe page for "${title}". Search: ${searchQuery} recipe`,
+    web: { engine: "exa", maxResults: 5, excludeDomains: RECIPE_SITE_BLOCKLIST },
+    maxTokens: 500,
+  });
+  if (!value.found || !value.url) return null;
+  const strip = (url: string) => url.replace(/[?#].*$/, "").replace(/\/$/, "");
+  const cited = citations.find((citation) => strip(citation.url) === strip(value.url!));
+  // Without citations to check against, the answer can't be trusted.
+  if (!cited) return null;
+  return { url: cited.url, title: value.title ?? cited.title };
+}
+
+const recipeSchema = z.object({
+  name: z.string().min(1),
+  description: z.string(),
+  servings: z.number().int(),
+  prepMinutes: z.number().int(),
+  cookMinutes: z.number().int(),
+  ingredients: z.array(z.string().min(1)),
+  steps: z.array(z.string().min(1)),
+});
+
+const isoMinutes = (minutes: number) => `PT${Math.max(0, Math.round(minutes))}M`;
+
+/** Writes a full recipe for an "ai" idea, ready for Mealie. */
+export async function writeRecipe(
+  ai: Ai,
+  idea: { title: string; summary: string; minutes: number; uses: string[]; mightNeed: string[] },
+): Promise<SchemaRecipe> {
+  const { value } = await ai.ask({
+    name: "recipe",
+    schema: recipeSchema,
+    system:
+      "You write clear home recipes in British English with metric quantities (g, ml, tbsp, tsp). Ingredients are one per line with quantity first. Steps are short, numbered by order, one action each. Serves 2 unless the dish only makes sense bigger.",
+    user: `Write the recipe for "${idea.title}": ${idea.summary}
+It should take about ${idea.minutes} minutes in total.
+Built around: ${idea.uses.join(", ") || "store-cupboard basics"}.
+Missing ingredients the cook may buy: ${idea.mightNeed.join(", ") || "none"}.`,
+  });
+  return {
+    name: value.name,
+    description: value.description,
+    recipeYield: `${value.servings} servings`,
+    prepTime: isoMinutes(value.prepMinutes),
+    cookTime: isoMinutes(value.cookMinutes),
+    totalTime: isoMinutes(value.prepMinutes + value.cookMinutes),
+    recipeIngredient: value.ingredients,
+    recipeInstructions: value.steps,
+  };
+}

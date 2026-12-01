@@ -1,0 +1,288 @@
+// The contract between the server (server/) and the web app (web/). Every route is JSON under
+// /api; errors are `{ error: string }` with a 4xx/5xx status. Dates are ISO `YYYY-MM-DD` strings in
+// Europe/London, timestamps ISO 8601.
+
+export const LEVELS = ["plenty", "low", "gone"] as const;
+export type Level = (typeof LEVELS)[number];
+
+export const LOCATIONS = ["fridge", "freezer", "cupboard"] as const;
+export type Location = (typeof LOCATIONS)[number];
+
+export const CATEGORIES = [
+  "protein",
+  "veg",
+  "fruit",
+  "carbs",
+  "dairy",
+  "tins and jars",
+  "frozen",
+  "snacks",
+  "baking",
+  "drinks",
+  "household",
+  "other",
+] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+export interface Item {
+  id: number;
+  name: string;
+  category: Category;
+  location: Location;
+  level: Level;
+  /** Only chilled food carries one. */
+  useBy: string | null;
+  updatedAt: string;
+}
+
+/** GET /api/stock: every item, those near their use-by first (ascending date), then by name. */
+export interface StockResponse {
+  items: Item[];
+  /** Today in Europe/London, so the client agrees with the server on "near". */
+  today: string;
+  /** Items whose use-by is within this many days (or past) count as "use soon". */
+  useSoonDays: number;
+}
+
+/** POST /api/items */
+export interface ItemCreate {
+  name: string;
+  category: Category;
+  location: Location;
+  level: Level;
+  useBy?: string | null;
+}
+/** PATCH /api/items/:id → Item. DELETE /api/items/:id → { ok: true }. */
+export type ItemPatch = Partial<ItemCreate>;
+
+// ── Voice / free-text updates ────────────────────────────────────────────────────────────────
+
+/**
+ * One change the AI understood from what was said. `itemId` names an existing item when the change
+ * merges into it (duplicates are merged, never added twice); `before` is that item as it was.
+ */
+export interface StockChange {
+  key: string;
+  action: "add" | "update" | "remove";
+  itemId: number | null;
+  before: Item | null;
+  name: string;
+  category: Category;
+  location: Location;
+  level: Level;
+  useBy: string | null;
+}
+
+export interface PreferenceChange {
+  key: string;
+  action: "add" | "remove";
+  kind: PreferenceKind;
+  text: string;
+  /** Set when removing an existing preference. */
+  preferenceId: number | null;
+}
+
+/**
+ * POST /api/voice { text } → Draft. POST /api/voice/:id/correct { text, changes?, preferences? } →
+ * Draft (revised, same id); send the draft's changes and preferences as edited, so the correction
+ * keeps the hand edits (without them the server corrects the draft as it last returned it).
+ * POST /api/voice/:id/apply DraftApply → { items: Item[] } (the whole stock after applying).
+ */
+export interface Draft {
+  id: number;
+  /** Everything said so far, the original then each correction. */
+  transcript: string[];
+  changes: StockChange[];
+  preferences: PreferenceChange[];
+  /** Anything the AI could not place, in its own words; empty when everything was understood. */
+  unclear: string[];
+}
+/** The client may edit or drop changes before applying; only these are applied. */
+export interface DraftApply {
+  changes: StockChange[];
+  preferences: PreferenceChange[];
+}
+
+// ── Meal suggestions ─────────────────────────────────────────────────────────────────────────
+
+export type IdeaSource = "mealie" | "web" | "ai";
+
+export interface IdeaUse {
+  itemId: number;
+  name: string;
+}
+
+export interface Idea {
+  key: string;
+  title: string;
+  source: IdeaSource;
+  /** One or two sentences on what it is and why it fits now. */
+  summary: string;
+  minutes: number;
+  uses: IdeaUse[];
+  /** The short "you might need" note: missing edge-case ingredients and the things to buy. */
+  mightNeed: string[];
+  /** Missing everyday ingredients that will join the shopping list if this is picked. */
+  toBuy: { name: string; category: Category }[];
+  /** source "mealie": the existing recipe. */
+  mealieSlug: string | null;
+  /** source "web": the recipe page Mealie will import. */
+  url: string | null;
+}
+
+/** POST /api/suggest { hint?: string } → Suggestions. */
+export interface Suggestions {
+  id: number;
+  hint: string | null;
+  /** "weeknight" limits time; "weekend" does not. */
+  dayType: "weeknight" | "weekend";
+  maxMinutes: number | null;
+  ideas: Idea[];
+}
+
+/** POST /api/suggest/:id/pick { key } → Meal (the recipe saved to or found in Mealie). */
+export interface Meal {
+  id: number;
+  title: string;
+  source: IdeaSource;
+  mealieSlug: string;
+  /** Empty when Mealie can't be reached or isn't set up. */
+  mealieUrl: string;
+  uses: IdeaUse[];
+  mightNeed: string[];
+  pickedAt: string;
+  cookedAt: string | null;
+}
+
+/** GET /api/meals → { meals: Meal[] }: picked and not yet cooked, newest first. DELETE /api/meals/:id drops one. */
+export interface MealsResponse {
+  meals: Meal[];
+}
+
+// ── Cooking ──────────────────────────────────────────────────────────────────────────────────
+
+export interface LevelChange {
+  itemId: number;
+  name: string;
+  from: Level;
+  to: Level;
+}
+
+/**
+ * POST /api/meals/:id/cooked → CookProposal (proposed new levels for what the meal used).
+ * POST /api/meals/:id/cooked/correct { text, changes } → CookProposal (revised).
+ * POST /api/meals/:id/cooked/apply { changes } → { items: Item[] }; the meal is marked cooked and
+ * anything now low or gone is on the shopping list.
+ */
+export interface CookProposal {
+  mealId: number;
+  title: string;
+  changes: LevelChange[];
+}
+
+// ── Shopping list ────────────────────────────────────────────────────────────────────────────
+
+/** A shop integration (Tesco today). Each knows its product links, its search and its lookup. */
+export interface ShopInfo {
+  id: string;
+  name: string;
+}
+
+export interface Product {
+  /** The shop's own product id, from its product URL. */
+  shopProductId: string | null;
+  title: string;
+  url: string;
+  /** Pence; null when no price is known. */
+  price: number | null;
+  /** When the price was last found (timestamp). */
+  priceSeenAt: string | null;
+  /** "lookup": found by the AI web lookup; "manual": pasted in by hand. */
+  origin: "lookup" | "manual";
+}
+
+export interface ListLine {
+  /** Stable: `item:<id>` for stock, `need:<id>` for a planned meal's ingredient. */
+  key: string;
+  source: "stock" | "meal";
+  name: string;
+  category: Category;
+  quantity: number;
+  /** For stock lines: low or gone. */
+  level: Level | null;
+  /** For meal lines: the meal it is for. */
+  mealTitle: string | null;
+  product: Product | null;
+  /** Other products the lookup found, to switch to. */
+  alternatives: Product[];
+  /** A search for the name on the shop's site, always available. */
+  searchUrl: string;
+  match: "none" | "pending" | "found" | "not-found";
+}
+
+export interface ListGroup {
+  category: Category;
+  lines: ListLine[];
+  /** Pence: price × quantity over the lines with a price. */
+  subtotal: number;
+}
+
+/**
+ * The list for the shop chosen in Settings; products are remembered per shop and item.
+ * GET /api/list → ShoppingList. While any line's match is "pending", poll it (every 2 s or so).
+ * POST /api/list/match { keys?: string[] } → ShoppingList: starts lookups for unmatched lines (all
+ * when keys is omitted) in the background and returns at once with them "pending".
+ * PATCH /api/list/lines/:key { quantity } → ShoppingList.
+ * PUT /api/list/lines/:key/product { url, title?, price? } → ShoppingList: pin one of the shop's
+ *   products by hand; remembered for the item from then on. `price` in pence.
+ * POST /api/list/lines/:key/choose { url } → ShoppingList: switch to one of `alternatives`.
+ * POST /api/list/bought { keys } → ShoppingList: stock lines go back to plenty, meal lines are done.
+ * DELETE /api/list/lines/:key → ShoppingList: meal lines only; drops the ingredient.
+ */
+export interface ShoppingList {
+  shop: ShopInfo;
+  groups: ListGroup[];
+  /** Pence. */
+  total: number;
+  /** Lines without a price, so the total is a lower bound. */
+  unpriced: number;
+}
+
+// ── Preferences and settings ─────────────────────────────────────────────────────────────────
+
+export const PREFERENCE_KINDS = ["staple", "dislike", "note"] as const;
+/** staple: assumed in stock, never ordered. dislike: never suggested. note: anything else. */
+export type PreferenceKind = (typeof PREFERENCE_KINDS)[number];
+
+export interface Preference {
+  id: number;
+  kind: PreferenceKind;
+  text: string;
+}
+
+/**
+ * GET /api/settings → Settings. PATCH /api/settings Partial<SettingsValues> → Settings.
+ * POST /api/preferences { kind, text } → Settings. DELETE /api/preferences/:id → Settings.
+ * Spoken preferences ("I don't like olives") go through POST /api/voice like stock updates.
+ */
+export interface SettingsValues {
+  /** Monday to Friday dinners; null for no limit. */
+  weeknightMinutes: number | null;
+  /** Saturday and Sunday; null for no limit. */
+  weekendMinutes: number | null;
+  /** The shop the list is for: one of `Settings.shops`. */
+  shop: string;
+}
+export interface Settings extends SettingsValues {
+  preferences: Preference[];
+  /** Every shop integration the server has. */
+  shops: ShopInfo[];
+  /** The model used for AI calls, from the server's environment (read-only). */
+  model: string;
+  /** Mealie's base URL, for links. */
+  mealieUrl: string;
+}
+
+export interface ApiError {
+  error: string;
+}

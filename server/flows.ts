@@ -1,0 +1,360 @@
+import type {
+  CookProposal,
+  Draft,
+  DraftApply,
+  Idea,
+  Item,
+  LevelChange,
+  Meal,
+  PreferenceChange,
+  StockChange,
+  Suggestions,
+} from "../shared/api.ts";
+import { correctCooked, proposeCooked } from "./ai/cook.ts";
+import type { Ai } from "./ai/openrouter.ts";
+import { correctUpdate, parseUpdate, type ParseResult } from "./ai/parse.ts";
+import { findRecipePage, suggestIdeas, writeRecipe } from "./ai/suggest.ts";
+import type { Db } from "./db.ts";
+import type { Config } from "./env.ts";
+import type { Mealie } from "./mealie.ts";
+import { coveredByStaple, nameKey } from "./names.ts";
+import {
+  addMeal,
+  addPreference,
+  deleteDraft,
+  deleteItem,
+  deletePreference,
+  getDraft,
+  getItem,
+  getMeal,
+  getSettings,
+  getSuggestions,
+  listItems,
+  listPreferences,
+  markMealCooked,
+  recentMealTitles,
+  saveDraft,
+  saveSuggestions,
+  type StoredMeal,
+  updateItem,
+  upsertItem,
+} from "./store.ts";
+import { dayType, daysBetween, isIsoDate, today, weekday } from "./time.ts";
+
+export class FlowError extends Error {
+  constructor(
+    message: string,
+    readonly status: 400 | 404 | 409 = 400,
+  ) {
+    super(message);
+  }
+}
+
+export interface Deps {
+  db: Db;
+  ai: Ai;
+  mealie: Mealie;
+  config: Config;
+}
+
+/** Items whose use-by is this close (or past) are "use soon". */
+export const USE_SOON_DAYS = 2;
+
+export function useSoon(items: Item[], todayDate: string): Item[] {
+  return items.filter(
+    (item) =>
+      item.level !== "gone" && item.useBy !== null && daysBetween(todayDate, item.useBy) <= USE_SOON_DAYS,
+  );
+}
+
+// ── Voice updates ────────────────────────────────────────────────────────────────────────────
+
+function parseContext({ db, config }: Deps) {
+  return {
+    today: today(config.timeZone),
+    weekday: weekday(config.timeZone),
+    items: listItems(db),
+    preferences: listPreferences(db),
+  };
+}
+
+/**
+ * Turns the AI's answer into checked changes: ids that don't exist are dropped (an "update" of an
+ * unknown item becomes an "add"), an "add" that matches an existing item by name and place merges
+ * into it, and dates that aren't real dates are cleared.
+ */
+export function resolveChanges(db: Db, result: ParseResult): Omit<Draft, "id" | "transcript"> {
+  const changes: StockChange[] = [];
+  result.changes.forEach((raw, index) => {
+    let before = raw.itemId === null ? null : getItem(db, raw.itemId);
+    if (!before && raw.action === "remove") return;
+    if (!before) {
+      const sameName = listItems(db).find(
+        (item) => nameKey(item.name) === nameKey(raw.name) && item.location === raw.location,
+      );
+      before = sameName ?? null;
+    }
+    const useBy = raw.location === "fridge" && raw.useBy && isIsoDate(raw.useBy) ? raw.useBy : null;
+    changes.push({
+      key: `c${index}`,
+      action: before ? (raw.action === "remove" ? "remove" : "update") : "add",
+      itemId: before?.id ?? null,
+      before,
+      name: raw.name.trim(),
+      category: raw.category,
+      location: raw.location,
+      level: raw.level,
+      useBy,
+    });
+  });
+  const preferences: PreferenceChange[] = result.preferences
+    .filter((raw) => raw.action === "add" || raw.preferenceId !== null)
+    .map((raw, index) => ({ key: `p${index}`, ...raw, text: raw.text.trim() }));
+  return { changes, preferences, unclear: result.unclear };
+}
+
+export async function startDraft(deps: Deps, text: string): Promise<Draft> {
+  const result = await parseUpdate(deps.ai, parseContext(deps), text);
+  return saveDraft(deps.db, { transcript: [text], ...resolveChanges(deps.db, result) });
+}
+
+/**
+ * `current` is the draft as the user has edited it, so a correction keeps their hand edits; the
+ * stored draft is used when it's absent.
+ */
+export async function correctDraft(
+  deps: Deps,
+  id: number,
+  text: string,
+  current?: { changes: Omit<StockChange, "before">[]; preferences: PreferenceChange[] },
+): Promise<Draft> {
+  const draft = getDraft(deps.db, id);
+  if (!draft) throw new FlowError("That update has expired; say it again.", 404);
+  const result = await correctUpdate(
+    deps.ai,
+    parseContext(deps),
+    draft.transcript,
+    current ?? draft,
+    text,
+  );
+  return saveDraft(deps.db, {
+    id,
+    transcript: [...draft.transcript, text],
+    ...resolveChanges(deps.db, result),
+  });
+}
+
+/** `before` is only for display, so the client's copy of it is never trusted or needed. */
+export function applyDraft(
+  deps: Deps,
+  id: number,
+  input: { changes: Omit<StockChange, "before">[]; preferences: DraftApply["preferences"] },
+): Item[] {
+  const { db } = deps;
+  if (!getDraft(db, id)) throw new FlowError("That update has expired; say it again.", 404);
+  db.transaction(() => {
+    for (const change of input.changes) {
+      const values = {
+        name: change.name,
+        category: change.category,
+        location: change.location,
+        level: change.level,
+        useBy: change.useBy,
+      };
+      if (change.action === "remove") {
+        if (change.itemId !== null) deleteItem(db, change.itemId);
+      } else if (change.itemId !== null && getItem(db, change.itemId)) {
+        updateItem(db, change.itemId, values);
+      } else {
+        upsertItem(db, values);
+      }
+    }
+    for (const preference of input.preferences) {
+      if (preference.action === "add") addPreference(db, preference.kind, preference.text);
+      else if (preference.preferenceId !== null) deletePreference(db, preference.preferenceId);
+    }
+    deleteDraft(db, id);
+  })();
+  return listItems(db);
+}
+
+// ── Suggestions ──────────────────────────────────────────────────────────────────────────────
+
+export async function suggest(deps: Deps, hint: string | null): Promise<Suggestions> {
+  const { db, ai, mealie, config } = deps;
+  const settings = getSettings(db);
+  const type = dayType(config.timeZone);
+  const maxMinutes = type === "weeknight" ? settings.weeknightMinutes : settings.weekendMinutes;
+  const todayDate = today(config.timeZone);
+  const items = listItems(db);
+  const preferences = listPreferences(db);
+  const staples = preferences.filter((p) => p.kind === "staple").map((p) => p.text);
+  // Picking needs Mealie anyway, so an unreachable Mealie fails here rather than after a choice.
+  const recipes = await mealie.listRecipes();
+
+  const raw = await suggestIdeas(ai, {
+    today: todayDate,
+    weekday: weekday(config.timeZone),
+    dayType: type,
+    maxMinutes,
+    hint,
+    items,
+    useSoon: useSoon(items, todayDate),
+    preferences,
+    recipes,
+    recentMeals: recentMealTitles(db, 10),
+  });
+
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const slugs = new Set(recipes.map((recipe) => recipe.slug));
+  const ideas = await Promise.all(
+    raw.map(async (idea, index): Promise<Idea> => {
+      let source = idea.source;
+      let url: string | null = null;
+      if (source === "mealie" && !(idea.mealieSlug && slugs.has(idea.mealieSlug))) source = "ai";
+      if (source === "web") {
+        const page = await findRecipePage(ai, idea.title, idea.searchQuery ?? idea.title).catch(
+          (error: Error) => {
+            console.error(`Recipe search for "${idea.title}" failed: ${error.message}`);
+            return null;
+          },
+        );
+        // No real page found: Cupboard writes the recipe itself instead.
+        if (page) url = page.url;
+        else source = "ai";
+      }
+      return {
+        key: `i${index}`,
+        title: idea.title,
+        source,
+        summary: idea.summary,
+        minutes: idea.minutes,
+        uses: idea.usesItemIds
+          .map((id) => byId.get(id))
+          .filter((item): item is Item => item !== undefined)
+          .map((item) => ({ itemId: item.id, name: item.name })),
+        mightNeed: idea.mightNeed.filter((name) => !coveredByStaple(name, staples)),
+        toBuy: idea.toBuy.filter((need) => !coveredByStaple(need.name, staples)),
+        mealieSlug: source === "mealie" ? idea.mealieSlug : null,
+        url,
+      };
+    }),
+  );
+  return saveSuggestions(db, { hint, dayType: type, maxMinutes, ideas });
+}
+
+async function withUrl(mealie: Mealie, meal: StoredMeal): Promise<Meal> {
+  return { ...meal, mealieUrl: await mealie.recipeUrl(meal.mealieSlug) };
+}
+
+export async function pick(deps: Deps, suggestionsId: number, key: string): Promise<Meal> {
+  const { db, ai, mealie } = deps;
+  const suggestions = getSuggestions(db, suggestionsId);
+  const idea = suggestions?.ideas.find((candidate) => candidate.key === key);
+  if (!idea) throw new FlowError("Those suggestions have expired; ask again.", 404);
+
+  let source = idea.source;
+  let slug: string;
+  if (source === "mealie" && idea.mealieSlug) {
+    slug = (await mealie.getRecipe(idea.mealieSlug)).slug;
+  } else {
+    slug = "";
+    if (source === "web" && idea.url) {
+      try {
+        slug = await mealie.importUrl(idea.url);
+      } catch (error) {
+        // Mealie's scraper can't read every site; the idea is still good, so write it instead.
+        console.error(`Mealie couldn't import ${idea.url}: ${(error as Error).message}`);
+        source = "ai";
+      }
+    }
+    if (!slug) {
+      source = "ai";
+      const recipe = await writeRecipe(ai, {
+        title: idea.title,
+        summary: idea.summary,
+        minutes: idea.minutes,
+        uses: idea.uses.map((use) => use.name),
+        mightNeed: idea.mightNeed,
+      });
+      slug = await mealie.createRecipe(recipe);
+    }
+  }
+
+  const meal = addMeal(
+    db,
+    { title: idea.title, source, mealieSlug: slug, uses: idea.uses, mightNeed: idea.mightNeed },
+    idea.toBuy,
+  );
+  return withUrl(mealie, meal);
+}
+
+/** A meal whose Mealie link can't be made (Mealie down or not set up) keeps an empty `mealieUrl`. */
+export async function plannedMeals(deps: Deps, meals: StoredMeal[]): Promise<Meal[]> {
+  return Promise.all(
+    meals.map((meal) =>
+      withUrl(deps.mealie, meal).catch((error: Error) => {
+        console.error(`No Mealie link for ${meal.mealieSlug}: ${error.message}`);
+        return { ...meal, mealieUrl: "" };
+      }),
+    ),
+  );
+}
+
+// ── Cooking ──────────────────────────────────────────────────────────────────────────────────
+
+async function cookContext(deps: Deps, mealId: number) {
+  const meal = getMeal(deps.db, mealId);
+  if (!meal) throw new FlowError("That meal isn't planned any more.", 404);
+  if (meal.cookedAt) throw new FlowError("That meal is already marked cooked.", 409);
+  const ingredients = await deps.mealie
+    .getRecipe(meal.mealieSlug)
+    .then((recipe) => recipe.ingredients)
+    .catch((error: Error) => {
+      // The recipe may have been deleted in Mealie; the planned items still say enough.
+      console.error(`Couldn't read ${meal.mealieSlug} from Mealie: ${error.message}`);
+      return [];
+    });
+  return {
+    meal,
+    context: {
+      title: meal.title,
+      ingredients,
+      uses: meal.uses.map((use) => use.itemId),
+      items: listItems(deps.db),
+    },
+  };
+}
+
+export async function proposeCook(deps: Deps, mealId: number): Promise<CookProposal> {
+  const { meal, context } = await cookContext(deps, mealId);
+  return { mealId, title: meal.title, changes: await proposeCooked(deps.ai, context) };
+}
+
+export async function correctCook(
+  deps: Deps,
+  mealId: number,
+  current: LevelChange[],
+  text: string,
+): Promise<CookProposal> {
+  const { meal, context } = await cookContext(deps, mealId);
+  return {
+    mealId,
+    title: meal.title,
+    changes: await correctCooked(deps.ai, context, current, text),
+  };
+}
+
+export async function applyCook(deps: Deps, mealId: number, changes: LevelChange[]): Promise<Item[]> {
+  const { db, mealie } = deps;
+  const meal = getMeal(db, mealId);
+  if (!meal) throw new FlowError("That meal isn't planned any more.", 404);
+  db.transaction(() => {
+    for (const change of changes) updateItem(db, change.itemId, { level: change.to });
+    markMealCooked(db, mealId);
+  })();
+  await mealie.markMade(meal.mealieSlug).catch((error: Error) => {
+    console.error(`Couldn't mark ${meal.mealieSlug} as made in Mealie: ${error.message}`);
+  });
+  return listItems(db);
+}

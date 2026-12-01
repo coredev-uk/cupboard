@@ -1,0 +1,314 @@
+import { describe, expect, test } from "bun:test";
+import { z } from "zod";
+import type { Category, ShoppingList } from "../shared/api.ts";
+import { strictJsonSchema } from "../server/ai/openrouter.ts";
+import { createApp } from "../server/app.ts";
+import { openDb } from "../server/db.ts";
+import { loadConfig } from "../server/env.ts";
+import { applyDraft, pick, resolveChanges, startDraft, suggest, type Deps } from "../server/flows.ts";
+import { buildList, Matcher } from "../server/list.ts";
+import { coveredByStaple, nameKey } from "../server/names.ts";
+import { addMeal, addPreference, listItems, upsertItem } from "../server/store.ts";
+import { fakeAi, fakeMealie, type Handler } from "./fakes.ts";
+
+function setup(handlers: Record<string, Handler> = {}, recipes = fakeMealie()) {
+  const db = openDb(":memory:");
+  const ai = fakeAi(handlers);
+  const deps: Deps = { db, ai, mealie: recipes, config: loadConfig({ TZ: "Europe/London" }) };
+  return { ...deps, ai, mealie: recipes, deps };
+}
+
+const lines = (list: ShoppingList) => list.groups.flatMap((group) => group.lines);
+
+describe("names", () => {
+  test("plurals and case share a key", () => {
+    expect(nameKey("Chicken Thighs")).toBe(nameKey("chicken thigh"));
+    expect(nameKey("tomatoes")).toBe(nameKey("Tomato"));
+    expect(nameKey("berries")).toBe(nameKey("berry"));
+    expect(nameKey("hummus")).not.toBe(nameKey("hummu"));
+  });
+
+  test("a staple covers names that contain it as whole words", () => {
+    expect(coveredByStaple("sea salt", ["salt"])).toBe(true);
+    expect(coveredByStaple("Olive Oils", ["olive oil"])).toBe(true);
+    expect(coveredByStaple("salted butter", ["salt"])).toBe(false);
+  });
+});
+
+describe("strictJsonSchema", () => {
+  test("closes every object, requires every key and drops constraints providers reject", () => {
+    const schema = strictJsonSchema(
+      z.object({
+        list: z.array(z.object({ id: z.number().int(), note: z.string().min(1).nullable() })),
+      }),
+    );
+    const properties = schema.properties as Record<string, { items: Record<string, unknown> }>;
+    const item = properties.list!.items;
+    expect(schema.additionalProperties).toBe(false);
+    expect(item.additionalProperties).toBe(false);
+    expect(item.required).toEqual(["id", "note"]);
+    expect(JSON.stringify(schema)).not.toMatch(/"(minimum|maximum|minLength)"/);
+  });
+});
+
+describe("voice updates", () => {
+  test("merges into existing items, drops unknown ids and keeps dates only for the fridge", () => {
+    const { db } = setup();
+    const rice = upsertItem(db, { name: "basmati rice", category: "carbs", location: "cupboard", level: "plenty" });
+    const draft = resolveChanges(db, {
+      changes: [
+        // The AI forgot the id, but name and place match: an update, not a duplicate.
+        { action: "add", itemId: null, name: "Basmati Rice", category: "carbs", location: "cupboard", level: "low", useBy: "2026-12-04" },
+        // An id that doesn't exist becomes an add.
+        { action: "update", itemId: 999, name: "chicken thighs", category: "protein", location: "fridge", level: "plenty", useBy: "2026-12-04" },
+        { action: "add", itemId: null, name: "milk", category: "dairy", location: "fridge", level: "plenty", useBy: "2026-02-30" },
+        // Removing something that isn't there is dropped.
+        { action: "remove", itemId: 12345, name: "ghost", category: "other", location: "cupboard", level: "gone", useBy: null },
+      ],
+      preferences: [{ action: "remove", kind: "dislike", text: "olives", preferenceId: null }],
+      unclear: [],
+    });
+    expect(draft.changes.map((c) => [c.action, c.itemId, c.useBy])).toEqual([
+      ["update", rice.id, null],
+      ["add", null, "2026-12-04"],
+      ["add", null, null],
+    ]);
+    expect(draft.changes[0]!.before?.level).toBe("plenty");
+    // A removal without an id can't be applied.
+    expect(draft.preferences).toEqual([]);
+  });
+
+  test("a parsed update applies as one transaction and saves preferences", async () => {
+    const { db, deps } = setup({
+      stock_update: () => ({
+        value: {
+          changes: [
+            { action: "add", itemId: null, name: "chickpeas", category: "tins and jars", location: "cupboard", level: "plenty", useBy: null },
+            { action: "add", itemId: null, name: "chickpea", category: "tins and jars", location: "cupboard", level: "low", useBy: null },
+          ],
+          preferences: [{ action: "add", kind: "dislike", text: "olives", preferenceId: null }],
+          unclear: [],
+        },
+      }),
+    });
+    const draft = await startDraft(deps, "two tins of chickpeas, no olives please");
+    const items = applyDraft(deps, draft.id, draft);
+    expect(items.map((item) => [item.name, item.level])).toEqual([["chickpea", "low"]]);
+    expect(() => applyDraft(deps, draft.id, draft)).toThrow("expired");
+    expect(db.query("SELECT kind, text FROM preferences").all()).toEqual([{ kind: "dislike", text: "olives" }]);
+  });
+});
+
+describe("shopping list (Tesco)", () => {
+  test("low and gone stock plus meal needs, without staples or duplicates, priced by quantity", () => {
+    const { db } = setup();
+    const rice = upsertItem(db, { name: "rice", category: "carbs", location: "cupboard", level: "low" });
+    upsertItem(db, { name: "milk", category: "dairy", location: "fridge", level: "gone" });
+    upsertItem(db, { name: "eggs", category: "dairy", location: "fridge", level: "plenty" });
+    upsertItem(db, { name: "sea salt", category: "other", location: "cupboard", level: "gone" });
+    addPreference(db, "staple", "salt");
+    addMeal(db, { title: "Fried rice", source: "ai", mealieSlug: "fried-rice", uses: [], mightNeed: [] }, [
+      { name: "spring onions", category: "veg" as Category },
+      { name: "Rice", category: "carbs" as Category },
+    ]);
+    db.query(
+      "INSERT INTO products (shop, name_key, title, url, price, origin, match) VALUES ('tesco', 'rice', 'Tesco Rice 1kg', 'https://www.tesco.com/groceries/en-GB/products/1', 150, 'lookup', 'found')",
+    ).run();
+    db.query("UPDATE items SET list_quantity = 2 WHERE id = ?").run(rice.id);
+
+    const list = buildList(db);
+    expect(list.shop).toEqual({ id: "tesco", name: "Tesco" });
+    expect(lines(list).map((line) => line.name).sort()).toEqual(["milk", "rice", "spring onions"]);
+    expect(list.total).toBe(300);
+    expect(list.unpriced).toBe(2);
+    expect(list.groups[0]!.category).toBe("veg");
+  });
+
+  test("marking bought restocks items and closes meal lines", async () => {
+    const { db, deps } = setup();
+    const matcher = new Matcher(db, deps.ai);
+    const app = createApp({ ...deps, matcher });
+    upsertItem(db, { name: "milk", category: "dairy", location: "fridge", level: "gone" });
+    addMeal(db, { title: "Soup", source: "ai", mealieSlug: "soup", uses: [], mightNeed: [] }, [
+      { name: "leeks", category: "veg" },
+    ]);
+    const keys = lines(buildList(db)).map((line) => line.key);
+    const response = await app.request("/api/list/bought", {
+      method: "POST",
+      body: JSON.stringify({ keys }),
+      headers: { "Content-Type": "application/json" },
+    });
+    expect(response.status).toBe(200);
+    expect(lines((await response.json()) as ShoppingList)).toEqual([]);
+    expect(listItems(db)[0]!.level).toBe("plenty");
+  });
+
+  test("a pasted link must be one of the shop's products and is remembered for the item", async () => {
+    const { db, deps } = setup();
+    const app = createApp({ ...deps, matcher: new Matcher(db, deps.ai) });
+    const milk = upsertItem(db, { name: "milk", category: "dairy", location: "fridge", level: "gone" });
+    const put = (url: string) =>
+      app.request(`/api/list/lines/item:${milk.id}/product`, {
+        method: "PUT",
+        body: JSON.stringify({ url, price: 145 }),
+        headers: { "Content-Type": "application/json" },
+      });
+    expect((await put("https://example.com/milk")).status).toBe(400);
+    const ok = await put("https://www.tesco.com/shop/en-GB/products/254656543?sc_cmp=x");
+    const line = lines((await ok.json()) as ShoppingList)[0]!;
+    expect(line.product).toMatchObject({
+      shopProductId: "254656543",
+      url: "https://www.tesco.com/groceries/en-GB/products/254656543",
+      price: 145,
+      origin: "manual",
+    });
+  });
+
+  test("lookups keep only cited product pages and run in the background", async () => {
+    const { db, deps } = setup({
+      shop_products: () => ({
+        value: {
+          products: [
+            { url: "https://www.tesco.com/groceries/en-GB/products/111", title: "Tesco Semi Skimmed Milk 4 Pints", pricePence: 165 },
+            { url: "https://www.tesco.com/groceries/en-GB/products/222", title: "Made-up milk", pricePence: 99 },
+            { url: "https://www.tesco.com/groceries/en-GB/products/333", title: "Cravendale Milk 2L", pricePence: null },
+          ],
+        },
+        citations: [
+          { url: "https://www.tesco.com/groceries/en-GB/products/111", title: "", content: "" },
+          { url: "https://www.tesco.com/shop/en-GB/products/333", title: "", content: "" },
+        ],
+      }),
+    });
+    upsertItem(db, { name: "milk", category: "dairy", location: "fridge", level: "low" });
+    const matcher = new Matcher(db, deps.ai);
+    matcher.enqueue();
+    expect(lines(buildList(db))[0]!.match).toBe("pending");
+    await matcher.idle();
+    const line = lines(buildList(db))[0]!;
+    expect(line.match).toBe("found");
+    expect(line.product?.shopProductId).toBe("111");
+    expect(line.alternatives.map((product) => product.shopProductId)).toEqual(["333"]);
+  });
+
+  test("a lookup that finds nothing, or fails, marks the line not found", async () => {
+    const { db, deps } = setup({
+      shop_products: (options) => {
+        if (options.user.includes("milk")) throw new Error("OpenRouter is down");
+        return { value: { products: [] } };
+      },
+    });
+    upsertItem(db, { name: "milk", category: "dairy", location: "fridge", level: "low" });
+    upsertItem(db, { name: "dragon fruit", category: "fruit", location: "cupboard", level: "gone" });
+    const matcher = new Matcher(db, deps.ai);
+    matcher.enqueue();
+    await matcher.idle();
+    expect(lines(buildList(db)).map((line) => [line.name, line.match, line.searchUrl])).toEqual([
+      ["dragon fruit", "not-found", "https://www.tesco.com/groceries/en-GB/search?query=dragon%20fruit"],
+      ["milk", "not-found", "https://www.tesco.com/groceries/en-GB/search?query=milk"],
+    ]);
+  });
+});
+
+describe("API", () => {
+  test("a bad request says what's wrong in a plain sentence", async () => {
+    const { db, deps } = setup();
+    const app = createApp({ ...deps, matcher: new Matcher(db, deps.ai) });
+    const response = await app.request("/api/items", {
+      method: "POST",
+      body: JSON.stringify({ name: "x".repeat(81), category: "veg", location: "fridge", level: "low" }),
+      headers: { "Content-Type": "application/json" },
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "The name is too long." });
+  });
+
+  test("planned meals still list when Mealie can't make their links", async () => {
+    const mealie = fakeMealie();
+    mealie.recipeUrl = async () => {
+      throw new Error("Mealie is down");
+    };
+    const { db, deps } = setup({}, mealie);
+    addMeal(db, { title: "Soup", source: "ai", mealieSlug: "soup", uses: [], mightNeed: [] }, []);
+    const app = createApp({ ...deps, matcher: new Matcher(db, deps.ai) });
+    const { meals } = (await (await app.request("/api/meals")).json()) as { meals: { title: string; mealieUrl: string }[] };
+    expect(meals.map(({ title, mealieUrl }) => [title, mealieUrl])).toEqual([["Soup", ""]]);
+  });
+});
+
+describe("suggestions", () => {
+  const idea = (overrides: Record<string, unknown>) => ({
+    title: "Chicken traybake",
+    source: "ai",
+    mealieSlug: null,
+    searchQuery: null,
+    summary: "Uses the chicken before Friday.",
+    minutes: 40,
+    usesItemIds: [],
+    mightNeed: ["sumac", "salt"],
+    toBuy: [{ name: "red onions", category: "veg" }, { name: "salt", category: "other" }],
+    ...overrides,
+  });
+
+  test("unknown Mealie slugs and web ideas without a real page become recipes Cupboard writes", async () => {
+    const mealie = fakeMealie([{ name: "Chilli", slug: "chilli", totalTime: null }]);
+    const { db, deps } = setup(
+      {
+        meal_ideas: () => ({
+          value: {
+            ideas: [
+              idea({ source: "mealie", mealieSlug: "chilli" }),
+              idea({ source: "mealie", mealieSlug: "not-a-recipe" }),
+              idea({ source: "web", searchQuery: "traybake" }),
+            ],
+          },
+        }),
+        // The answer names a URL the search never returned.
+        recipe_page: () => ({ value: { found: true, url: "https://invented.example/r", title: "x" } }),
+      },
+      mealie,
+    );
+    addPreference(db, "staple", "salt");
+    const result = await suggest(deps, null);
+    expect(result.ideas.map((i) => i.source)).toEqual(["mealie", "ai", "ai"]);
+    expect(result.ideas[2]!.url).toBeNull();
+    expect(result.ideas[0]!.mightNeed).toEqual(["sumac"]);
+    expect(result.ideas[0]!.toBuy).toEqual([{ name: "red onions", category: "veg" }]);
+  });
+
+  test("a web recipe Mealie can't import is written instead, and its needs join the list", async () => {
+    const mealie = fakeMealie();
+    mealie.failImport = true;
+    const { db, deps } = setup(
+      {
+        meal_ideas: () => ({ value: { ideas: [idea({ source: "web", searchQuery: "traybake" })] } }),
+        recipe_page: () => ({
+          value: { found: true, url: "https://www.bbcgoodfood.com/recipes/traybake", title: "Traybake" },
+          citations: [{ url: "https://www.bbcgoodfood.com/recipes/traybake/", title: "", content: "" }],
+        }),
+        recipe: () => ({
+          value: {
+            name: "Chicken traybake",
+            description: "",
+            servings: 2,
+            prepMinutes: 10,
+            cookMinutes: 30,
+            ingredients: ["4 chicken thighs"],
+            steps: ["Roast."],
+          },
+        }),
+      },
+      mealie,
+    );
+    addPreference(db, "staple", "salt");
+    const suggestions = await suggest(deps, "something with chicken");
+    expect(suggestions.ideas[0]!.source).toBe("web");
+    const meal = await pick(deps, suggestions.id, "i0");
+    expect(meal.source).toBe("ai");
+    expect(meal.mealieSlug).toBe("chicken-traybake");
+    expect(mealie.created[0]!.totalTime).toBe("PT40M");
+    expect(lines(buildList(db)).map((line) => [line.name, line.mealTitle])).toEqual([
+      ["red onions", "Chicken traybake"],
+    ]);
+  });
+});

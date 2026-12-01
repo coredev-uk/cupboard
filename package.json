@@ -1,0 +1,31 @@
+{
+  "name": "cupboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --watch server/index.ts & vite --config web/vite.config.ts",
+    "build": "vite build --config web/vite.config.ts && bun build server/index.ts --compile --minify --target=bun-linux-x64 --outfile dist/cupboard",
+    "start": "bun server/index.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json && svelte-check --tsconfig web/tsconfig.json",
+    "test": "bun test",
+    "check": "bun run typecheck && bun test && vite build --config web/vite.config.ts"
+  },
+  "dependencies": {
+    "hono": "^4.13.23",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/bun": "^1.4.5",
+    "svelte": "^5.59.2",
+    "svelte-check": "^4.7.9",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.0"
+  },
+  "trustedDependencies": [
+    "@tailwindcss/oxide"
+  ]
+}

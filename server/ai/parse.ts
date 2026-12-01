@@ -1,0 +1,150 @@
+import { z } from "zod";
+import {
+  CATEGORIES,
+  LEVELS,
+  LOCATIONS,
+  PREFERENCE_KINDS,
+  type Item,
+  type Preference,
+  type PreferenceChange,
+  type StockChange,
+} from "../../shared/api.ts";
+import type { Ai } from "./openrouter.ts";
+
+export const parseSchema = z.object({
+  changes: z.array(
+    z.object({
+      action: z.enum(["add", "update", "remove"]),
+      itemId: z.number().int().nullable(),
+      name: z.string().min(1),
+      category: z.enum(CATEGORIES),
+      location: z.enum(LOCATIONS),
+      level: z.enum(LEVELS),
+      useBy: z.string().nullable(),
+    }),
+  ),
+  preferences: z.array(
+    z.object({
+      action: z.enum(["add", "remove"]),
+      kind: z.enum(PREFERENCE_KINDS),
+      text: z.string().min(1),
+      preferenceId: z.number().int().nullable(),
+    }),
+  ),
+  unclear: z.array(z.string()),
+});
+export type ParseResult = z.infer<typeof parseSchema>;
+
+const SYSTEM = `You keep a household's kitchen stock list for Cupboard, a pantry app in a UK household.
+The user speaks or dictates updates; you turn them into changes to the list. British English.
+
+Stock is tracked loosely, never as exact quantities. Every item has one level:
+- plenty: enough for a meal or more ("two tins", "a pack", "half a bag of rice", "bought more", "a full jar")
+- low: a bit left ("nearly gone", "running low", "the last one", "a few left")
+- gone: none left ("out of", "used up", "finished", "ran out")
+
+Each item has a location: fridge, freezer or cupboard (cupboard covers dry goods, tins, jars,
+bread, fruit bowl, anything at room temperature). Guess sensibly: raw meat, dairy and fresh veg go
+in the fridge unless frozen is said.
+
+Use-by dates are for fridge items only, as YYYY-MM-DD. Resolve relative dates ("use by Friday",
+"tomorrow", "the 12th") against today's date given below; a weekday means the next one on or after
+today. Freezer and cupboard items always have useBy null.
+
+Rules:
+- Merge, never duplicate: when the user mentions something already on the list, return an "update"
+  with that item's itemId (same food, even if worded differently: "chicken thighs" and "the
+  chicken" when there is one chicken item). "add" is only for food not on the list (itemId null).
+- "out of milk" is an update to gone, not a removal. "remove" (with itemId) is only for when the user
+  says to stop tracking something or it was a mistake.
+- Keep names short and generic, lower case except proper nouns: "chickpeas", "basmati rice",
+  "chicken thighs", "cheddar". No quantities in names.
+- Only include items the user actually mentioned. Unchanged items are left out.
+- Preferences: "I don't like olives" adds a dislike; "we always have garlic" adds a staple (assumed
+  in stock, never bought); other lasting cooking notes ("no spicy food on weeknights") are notes.
+  To remove one, give its preferenceId.
+- Anything you couldn't make sense of goes in "unclear" as a short plain sentence; never guess
+  wildly.
+- Categories: ${CATEGORIES.join(", ")}.`;
+
+interface ParseContext {
+  today: string;
+  weekday: string;
+  items: Item[];
+  preferences: Preference[];
+}
+
+function contextBlock({ today, weekday, items, preferences }: ParseContext): string {
+  const stock = items.length
+    ? items
+        .map(
+          (item) =>
+            `- id ${item.id}: ${item.name} (${item.location}, ${item.category}, ${item.level}${item.useBy ? `, use by ${item.useBy}` : ""})`,
+        )
+        .join("\n")
+    : "(empty)";
+  const prefs = preferences.length
+    ? preferences.map((p) => `- id ${p.id}: ${p.kind}: ${p.text}`).join("\n")
+    : "(none)";
+  return `Today is ${weekday} ${today}.\n\nCurrent stock:\n${stock}\n\nPreferences:\n${prefs}`;
+}
+
+export async function parseUpdate(ai: Ai, context: ParseContext, text: string): Promise<ParseResult> {
+  const { value } = await ai.ask({
+    name: "stock_update",
+    schema: parseSchema,
+    system: SYSTEM,
+    user: `${contextBlock(context)}\n\nThe user said:\n"""${text}"""`,
+  });
+  return value;
+}
+
+/** A spoken correction to a draft: the full revised set comes back, not a delta. */
+export async function correctUpdate(
+  ai: Ai,
+  context: ParseContext,
+  transcript: string[],
+  current: { changes: Omit<StockChange, "before">[]; preferences: PreferenceChange[] },
+  correction: string,
+): Promise<ParseResult> {
+  const proposed = JSON.stringify(
+    {
+      changes: current.changes.map(({ action, itemId, name, category, location, level, useBy }) => ({
+        action,
+        itemId,
+        name,
+        category,
+        location,
+        level,
+        useBy,
+      })),
+      preferences: current.preferences.map(({ action, kind, text, preferenceId }) => ({
+        action,
+        kind,
+        text,
+        preferenceId,
+      })),
+    },
+    null,
+    2,
+  );
+  const { value } = await ai.ask({
+    name: "stock_update",
+    schema: parseSchema,
+    system: SYSTEM,
+    user: `${contextBlock(context)}
+
+The user said:
+${transcript.map((line) => `"""${line}"""`).join("\n")}
+
+You proposed these changes (they may have edited them since):
+${proposed}
+
+Now the user corrects you:
+"""${correction}"""
+
+Return the complete revised set of changes and preferences with the correction applied. Keep
+every proposed change the correction doesn't touch exactly as it is.`,
+  });
+  return value;
+}

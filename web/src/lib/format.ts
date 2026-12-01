@@ -1,0 +1,56 @@
+import type { Category, Level, Location } from "@shared/api";
+
+const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
+
+/** Pence to £x.xx, with thousands separators. */
+export function pounds(pence: number): string {
+  return gbp.format(pence / 100);
+}
+
+/** "3.5" or "£3.50" typed by hand to pence; null when it is not a price. */
+export function parsePence(input: string): number | null {
+  const cleaned = input.replace(/[£\s,]/g, "");
+  if (!cleaned) return null;
+  const value = Number(cleaned);
+  if (!Number.isFinite(value) || value < 0) return null;
+  return Math.round(value * 100);
+}
+
+export const LEVEL_LABEL: Record<Level, string> = { plenty: "Plenty", low: "Low", gone: "Gone" };
+export const LOCATION_LABEL: Record<Location, string> = { fridge: "Fridge", freezer: "Freezer", cupboard: "Cupboard" };
+
+export function categoryLabel(category: Category): string {
+  return category.charAt(0).toUpperCase() + category.slice(1);
+}
+
+const DAY = 86_400_000;
+
+function dayNumber(iso: string): number {
+  const [y, m, d] = iso.split("-").map(Number);
+  return Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1) / DAY;
+}
+
+export type UseByState = "over" | "soon" | "later";
+
+export interface UseByInfo {
+  /** "Fri 4 Dec" */
+  date: string;
+  /** "today", "tomorrow", "in 3 days", "2 days over" */
+  relative: string;
+  state: UseByState;
+  days: number;
+}
+
+const dateFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+
+export function useByInfo(useBy: string, today: string, soonDays: number): UseByInfo {
+  const days = dayNumber(useBy) - dayNumber(today);
+  let relative: string;
+  if (days === 0) relative = "today";
+  else if (days === 1) relative = "tomorrow";
+  else if (days > 1) relative = `in ${days} days`;
+  else if (days === -1) relative = "1 day over";
+  else relative = `${-days} days over`;
+  const state: UseByState = days < 0 ? "over" : days <= soonDays ? "soon" : "later";
+  return { date: dateFormat.format(new Date(dayNumber(useBy) * DAY)), relative, state, days };
+}

@@ -1,0 +1,58 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: [
+    "config:recommended",
+    ":timezone(Europe/London)",
+    ":semanticCommits",
+    "helpers:pinGitHubActionDigests",
+  ],
+  // Every update is reviewed before it merges; a merge only builds a new image.
+  automerge: false,
+  rebaseWhen: "conflicted",
+  prHourlyLimit: 4,
+  prConcurrentLimit: 10,
+  dependencyDashboardTitle: "📦 Renovate Dashboard",
+  // bun.lock and package.json, the image's base and Bun/Node versions, the workflow actions
+  enabledManagers: ["bun", "npm", "bun-version", "nodenv", "custom.regex", "github-actions"],
+  customManagers: [
+    {
+      // The distroless base the image job builds on (BASE_IMAGE in .github/workflows/build.yaml)
+      customType: "regex",
+      managerFilePatterns: ["/^\\.github/workflows/build\\.yaml$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s+\\w+: \\S+:(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)",
+      ],
+    },
+  ],
+  packageRules: [
+    {
+      description: "Let minor and patch releases settle before proposing them",
+      matchUpdateTypes: ["minor", "patch"],
+      minimumReleaseAge: "3 days",
+      // Container registries publish no release timestamp: without this, Renovate holds
+      // every image update as pending forever instead of proposing it.
+      minimumReleaseAgeBehaviour: "timestamp-optional",
+    },
+    {
+      description: "Svelte and its Vite plugin move together",
+      groupName: "svelte",
+      matchPackageNames: ["svelte", "@sveltejs/vite-plugin-svelte", "svelte-check"],
+    },
+    {
+      description: "Tailwind's packages move together",
+      groupName: "tailwindcss",
+      matchPackageNames: ["tailwindcss", "@tailwindcss/*"],
+    },
+    { matchUpdateTypes: ["major"], addLabels: ["type/major"] },
+    { matchUpdateTypes: ["minor"], addLabels: ["type/minor"] },
+    { matchUpdateTypes: ["patch"], addLabels: ["type/patch"] },
+    { matchUpdateTypes: ["digest"], addLabels: ["type/digest"] },
+    {
+      // Last, so it overrides config:recommended's merge-confidence rule, which
+      // drops the Update column reviewers read the update type from
+      description: "Always list the update type",
+      matchPackageNames: ["*"],
+      prBodyColumns: ["Package", "Type", "Update", "Change", "Age", "Confidence"],
+    },
+  ],
+}
