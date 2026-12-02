@@ -1035,9 +1035,10 @@
     }
 
     .nav {
+      /* Clear the phone bar's fixed offsets first, then pin the rail: `inset` after `top` would reset it. */
+      inset: auto;
       position: sticky;
       top: 0;
-      inset: auto;
       align-self: start;
       height: 100dvh;
       display: flex;
