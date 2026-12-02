@@ -215,6 +215,33 @@ describe("shopping list (Tesco)", () => {
     expect(listItems(db)[0]!.level).toBe("plenty");
   });
 
+  test("a line taken off the list stays off until its level changes, and can be put back", async () => {
+    const { db, deps } = setup();
+    const app = createApp({ ...deps, matcher: new Matcher(db, deps.ai) });
+    const jam = upsertItem(db, { name: "jam", category: "other", location: "cupboard", level: "low" });
+    addMeal(db, { title: "Soup", source: "ai", mealieSlug: "soup", uses: [], mightNeed: [] }, [
+      { name: "leeks", category: "veg" },
+    ]);
+    const names = () => lines(buildList(db)).map((line) => line.name);
+    const call = (method: string, path: string) => app.request(`/api/list/lines/${path}`, { method });
+    const need = lines(buildList(db)).find((line) => line.name === "leeks")!.key;
+
+    expect((await call("DELETE", `item:${jam.id}`)).status).toBe(200);
+    expect((await call("DELETE", need)).status).toBe(200);
+    expect(names()).toEqual([]);
+    // Still low: it doesn't come back by itself; restocked and run out again, it does.
+    upsertItem(db, { name: "jam", category: "other", location: "cupboard", level: "low" });
+    expect(names()).toEqual([]);
+    await call("POST", `${need}/restore`);
+    expect(names()).toEqual(["leeks"]);
+    await app.request(`/api/items/${jam.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ level: "gone" }),
+      headers: { "Content-Type": "application/json" },
+    });
+    expect(names().sort()).toEqual(["jam", "leeks"]);
+  });
+
   test("a pasted link must be one of the shop's products and is remembered for the item", async () => {
     const { db, deps } = setup();
     const app = createApp({ ...deps, matcher: new Matcher(db, deps.ai) });

@@ -16,8 +16,10 @@
             type="button"
             class="min-h-11 shrink-0 px-2 font-bold text-link underline"
             onclick={() => {
+              // `action` is derived from the notice: read it before clearing makes it null.
+              const { run } = action;
               clearNotice();
-              action.run();
+              void run();
             }}>{action.label}</button
           >
         {/if}

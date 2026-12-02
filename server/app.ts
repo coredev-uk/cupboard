@@ -38,7 +38,6 @@ import {
   addPreference,
   deleteItem,
   deleteMeal,
-  deleteNeed,
   deletePreference,
   getItem,
   getSettings,
@@ -46,11 +45,12 @@ import {
   listPlannedMeals,
   listPreferences,
   markNeedDone,
-  openNeeds,
   productsByKey,
   saveProduct,
   setItemListQuantity,
+  setItemListSkipped,
   setNeedQuantity,
+  setNeedSkipped,
   updateItem,
   updateSettings,
   upsertItem,
@@ -358,11 +358,17 @@ export function createApp(deps: Deps & { matcher: Matcher }, webDir?: string) {
       return c.json(buildList(db));
     })
     .delete("/list/lines/:key", (c) => {
+      const key = c.req.param("key");
+      lineName(key); // 404 when it isn't on the list.
+      const { kind, id } = lineRef(key);
+      if (kind === "item") setItemListSkipped(db, id, true);
+      else setNeedSkipped(db, id, true);
+      return c.json(buildList(db));
+    })
+    .post("/list/lines/:key/restore", (c) => {
       const { kind, id } = lineRef(c.req.param("key"));
-      if (kind !== "need") throw new FlowError("Stock lines leave the list when they're bought or back to plenty.");
-      if (!openNeeds(db).some((need) => need.id === id) || !deleteNeed(db, id)) {
-        throw new FlowError("That line isn't on the list any more.", 404);
-      }
+      const ok = kind === "item" ? setItemListSkipped(db, id, false) : setNeedSkipped(db, id, false);
+      if (!ok) throw new FlowError("That line can't come back: its item or meal has gone.", 404);
       return c.json(buildList(db));
     })
 

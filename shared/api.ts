@@ -283,7 +283,9 @@ export interface ListGroup {
  *   products by hand; remembered for the item from then on. `price` in pence.
  * POST /api/list/lines/:key/choose { url } → ShoppingList: switch to one of `alternatives`.
  * POST /api/list/bought { keys } → ShoppingList: stock lines go back to plenty, meal lines are done.
- * DELETE /api/list/lines/:key → ShoppingList: meal lines only; drops the ingredient.
+ * DELETE /api/list/lines/:key → ShoppingList: takes the line off the list without buying it. The
+ *   stock item keeps its level and comes back once that level changes; a meal's ingredient stays off.
+ * POST /api/list/lines/:key/restore → ShoppingList: puts a line taken off back (undo).
  */
 export interface ShoppingList {
   shop: ShopInfo;
