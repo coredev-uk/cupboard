@@ -120,16 +120,36 @@
       busy = false;
     }
   }
+
+  // One line until the words need more; then it grows to fit (up to the CSS max-height).
+  let field: HTMLTextAreaElement | undefined = $state();
+
+  function fit() {
+    if (!field) return;
+    field.style.height = "auto";
+    const border = field.offsetHeight - field.clientHeight;
+    field.style.height = `${field.scrollHeight + border}px`;
+  }
+
+  $effect(() => {
+    void text;
+    fit();
+  });
 </script>
 
-<form class="plate p-3.5" onsubmit={send}>
-  <label for="tell" class="t-section mb-1 block">Tell Cupboard</label>
-  <p class="t-meta mb-2.5">Say what you bought, used up or ran out of.</p>
-  <div class="relative">
+<svelte:window onresize={fit} />
+
+<form class="plate tell" onsubmit={send}>
+  <div class="tell-grid {canRecord ? '' : 'tell-nomic'}">
+    <label for="tell" class="tell-label">
+      <span class="tell-name">Tell Cupboard</span>
+      <span class="tell-sub">What you bought, used or ran out of</span>
+    </label>
     <textarea
       id="tell"
-      class="field {canRecord ? 'pr-14' : ''}"
-      rows="3"
+      bind:this={field}
+      class="field tell-field"
+      rows="1"
       placeholder="Two tins of chickpeas, half a bag of rice, chicken thighs use by Friday"
       bind:value={text}
       readonly={busy || mic === "transcribing"}
@@ -140,9 +160,7 @@
     {#if canRecord}
       <button
         type="button"
-        class="icon-btn absolute right-1.5 top-1.5 {mic === 'recording'
-          ? 'border-accent-ink! bg-accent-tint! text-accent-ink!'
-          : ''}"
+        class="icon-btn tell-mic {mic === 'recording' ? 'border-accent-ink! bg-accent-tint! text-accent-ink!' : ''}"
         aria-label={mic === "recording" ? "Stop recording" : "Record"}
         aria-pressed={mic === "recording"}
         disabled={busy || mic === "starting" || mic === "transcribing"}
@@ -151,8 +169,11 @@
         <Icon name={mic === "recording" ? "stop" : "mic"} size={22} />
       </button>
     {/if}
+    <Button type="submit" variant="primary" class="tell-go" {busy} disabled={!text.trim() || mic !== "idle"}>
+      {busy ? "Reading that…" : "Check it"}
+    </Button>
   </div>
-  <div class="mt-2.5 grid gap-2.5">
+  <div class="tell-status">
     {#if mic === "recording"}
       <p class="t-meta" role="status">
         Listening <span class="tabular-nums">{elapsed}</span>. Tap stop when you're done.
@@ -169,8 +190,5 @@
       </div>
     {/if}
     <ErrorNote message={error} />
-    <Button type="submit" variant="primary" block {busy} disabled={!text.trim() || mic !== "idle"}>
-      {busy ? "Reading that…" : "Check what I said"}
-    </Button>
   </div>
 </form>

@@ -1,4 +1,4 @@
-import "@fontsource-variable/atkinson-hyperlegible-next";
+import "@fontsource-variable/archivo/standard.css";
 import { mount } from "svelte";
 import "./app.css";
 import App from "./App.svelte";

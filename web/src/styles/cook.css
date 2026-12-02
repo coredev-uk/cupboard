@@ -1,0 +1,296 @@
+/* Cook screen layout. Owned by screens/Cook.svelte and components/Waiting.svelte; uses the tokens and components in app.css. */
+@layer components {
+  /* The ask card: a label, the hint and the one gilt action, then quick-fill chips. */
+  .ask {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    padding: 1rem 1rem 0.875rem 1.25rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .ask-label {
+    grid-column: 1 / -1;
+    font-size: 1.0625rem;
+    font-weight: 800;
+    font-stretch: 80%;
+    letter-spacing: 0.02em;
+  }
+
+  .ask-error,
+  .hint-chips {
+    grid-column: 1 / -1;
+  }
+
+  .hint-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .hint-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.25rem;
+    padding: 0 0.75rem;
+    border: 1.5px solid var(--c-edge);
+    border-radius: 999px;
+    background: var(--c-field);
+    color: var(--c-ink2);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+
+  .hint-chip:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  @media (hover: hover) {
+    .hint-chip:not(:disabled):hover {
+      background: var(--c-hover);
+      color: var(--c-ink);
+    }
+  }
+
+  @media (pointer: coarse) {
+    .hint-chip {
+      min-height: 2.75rem;
+    }
+  }
+
+  /* The planned ledger first, across the page; the three ideas under it. */
+  .cook-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    align-items: start;
+  }
+
+  .cook-sec {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+  }
+
+  /* An idea card: ink top edge, source, title, uses ruled with dashes, then the footer. */
+  .ideas {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    align-items: stretch;
+  }
+
+  .idea {
+    display: flex;
+    flex-direction: column;
+    padding: 1.125rem 1.125rem 1rem;
+    border-top: 4px solid var(--c-ink);
+  }
+
+  .idea-title {
+    margin-top: 0.375rem;
+    font-size: 1.375rem;
+    line-height: 1.15;
+    font-weight: 800;
+    font-stretch: 82%;
+  }
+
+  .idea-time {
+    margin-top: 0.375rem;
+    font-size: 0.875rem;
+    color: var(--c-ink2);
+  }
+
+  .idea-summary {
+    margin-top: 0.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+  }
+
+  .uses {
+    margin: 0.875rem 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px dashed var(--c-rule);
+  }
+
+  .uses li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 2.375rem;
+    padding: 0.125rem 0;
+    border-bottom: 1px dashed var(--c-rule);
+    font-size: 0.9375rem;
+  }
+
+  .idea-need {
+    margin-top: 0.75rem;
+  }
+
+  .idea-need:empty {
+    display: none;
+  }
+
+  .idea-foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    margin-top: auto;
+    padding-top: 1rem;
+  }
+
+  .idea-link {
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding-left: 0;
+  }
+
+  .idea-status {
+    margin-top: 0.5rem;
+  }
+
+  /* The planned ledger: a date block, then the meal and its actions. */
+  .planned {
+    padding: 1.125rem;
+  }
+
+  .planned-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    column-gap: 2rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .planned-list > li {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+    border-top: 1px dashed var(--c-rule);
+  }
+
+  .day {
+    align-self: start;
+    padding: 0.25rem 0;
+    border: 1.5px solid var(--c-edge);
+    border-radius: 4px;
+    text-align: center;
+    line-height: 1;
+  }
+
+  .day i {
+    display: block;
+    font-style: normal;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--c-ink2);
+  }
+
+  .day b {
+    display: block;
+    margin-top: 0.125rem;
+    font-size: 1.375rem;
+    font-weight: 800;
+    font-stretch: 78%;
+  }
+
+  .day.today {
+    border-color: var(--c-accent);
+    background: var(--c-accent);
+    color: var(--c-accent-on);
+  }
+
+  .day.today i {
+    color: var(--c-accent-on);
+  }
+
+  .pm-title {
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .pm-move {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    margin-top: 0.625rem;
+  }
+
+  .pm-actions,
+  .pm-confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  @container main (max-width: 66.25rem) {
+    .ideas {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .idea {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto auto 1fr;
+      column-gap: 1.5rem;
+      align-content: start;
+    }
+
+    .idea > .idea-hd,
+    .idea > .idea-need,
+    .idea > .idea-foot,
+    .idea > .idea-status {
+      grid-column: 1;
+    }
+
+    .idea > .uses {
+      grid-column: 2;
+      grid-row: 1 / 4;
+      margin-top: 0;
+      align-self: start;
+    }
+
+    .idea-foot {
+      margin-top: 0;
+    }
+  }
+
+  @container main (max-width: 38.75rem) {
+    .ask {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .planned-list {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .idea {
+      display: flex;
+    }
+
+    .idea > .uses {
+      margin-top: 0.875rem;
+    }
+
+    .idea-foot {
+      margin-top: auto;
+      padding-top: 1rem;
+    }
+  }
+}

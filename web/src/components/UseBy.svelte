@@ -13,7 +13,8 @@
   const label = $derived(DATE_KIND_LABEL[dateKind]);
 </script>
 
+<!-- A tear-off stub: the date kind on the tab, then how soon (or the date, when it is not soon). -->
 <span class="sticker" data-state={info.state} role="img" aria-label="{label} {info.date}, {info.relative}">
-  <span aria-hidden="true">{info.state === "later" ? label : info.relative}</span>
-  <span aria-hidden="true">{info.date}</span>
+  <span aria-hidden="true">{label}</span>
+  <span aria-hidden="true">{info.state === "later" ? info.date : info.relative}</span>
 </span>

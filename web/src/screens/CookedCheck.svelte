@@ -69,7 +69,7 @@
   }
 </script>
 
-<div class="page [--page-max:64rem]">
+<div class="page [--page-max:72rem]">
   <BackRow href="/cook" label="Cook" />
   <PageHeader
     title={proposal ? `Cooked: ${proposal.title}` : "Cooked"}
@@ -88,55 +88,64 @@
     <Loading rows={3} label="Working out what the meal used" />
   {:else}
     <div class="split">
-    <div class="a-changes min-w-0">
-    {#if changes.length === 0}
-      <p class="note-info">Nothing from stock was used. You can still confirm.</p>
-    {:else}
-      <ul class="plate rows m-0 list-none overflow-hidden p-0">
-        {#each changes as change (change.itemId)}
-          <li class="px-3.5 py-3">
-            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <span class="text-[1.0625rem] font-bold">{change.name}</span>
-              {#if change.from !== change.to}
-                <span class="flex items-center gap-2"><LevelTag level={change.from} /> <span aria-label="becomes">→</span> <LevelTag level={change.to} /></span>
-              {:else}
-                <span class="t-meta">stays <LevelTag level={change.to} /></span>
-              {/if}
+      <div class="a-changes">
+        {#if changes.length === 0}
+          <p class="note-info">Nothing from stock was used. You can still confirm.</p>
+        {:else}
+          <section aria-labelledby="used">
+            <div class="mb-2 flex items-baseline justify-between gap-3">
+              <h2 id="used" class="t-section">Used from stock</h2>
+              <span class="t-label">{changed.length} changing</span>
             </div>
-            <div class="max-w-sm">
-              <LevelControl
-                value={change.to}
-                label="New level of {change.name}"
-                disabled={applying}
-                onchange={(level) => (change.to = level)}
-              />
-            </div>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-
-    </div>
-
-    <form class="a-correct mt-6 @min-[52rem]:mt-0" onsubmit={correct}>
-      <label for="correction" class="t-section mb-1 block">Not quite right?</label>
-      <p class="t-meta mb-2">For example “I used the whole bag of spinach”.</p>
-      <textarea id="correction" class="field" rows="2" bind:value={correction} disabled={correcting || applying} onkeydown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && e.currentTarget.form?.requestSubmit()}></textarea>
-      <div class="mt-2.5">
-        <Button type="submit" block busy={correcting} disabled={!correction.trim() || applying}>
-          {correcting ? "Updating…" : "Correct it"}
-        </Button>
+            <ul class="plate rows m-0 list-none overflow-hidden p-0">
+              {#each changes as change (change.itemId)}
+                <li class="grid items-center gap-x-6 gap-y-3 px-4 py-3.5 @min-[34rem]:grid-cols-[minmax(0,1fr)_17rem]">
+                  <div class="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 @min-[34rem]:flex-col @min-[34rem]:items-start @min-[34rem]:justify-start">
+                    <span class="text-[1.0625rem] leading-snug font-bold">{change.name}</span>
+                    {#if change.from !== change.to}
+                      <span class="flex items-center gap-2"><LevelTag level={change.from} /> <span aria-label="becomes">→</span> <LevelTag level={change.to} /></span>
+                    {:else}
+                      <span class="t-meta">stays <LevelTag level={change.to} /></span>
+                    {/if}
+                  </div>
+                  <LevelControl
+                    value={change.to}
+                    label="New level of {change.name}"
+                    disabled={applying}
+                    onchange={(level) => (change.to = level)}
+                  />
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
       </div>
-    </form>
 
-    <div class="sticky-bar a-bar mt-6">
-      <div class="ml-auto max-w-160">
-        <div class="mb-2"><ErrorNote message={error} /></div>
-        <Button variant="primary" block busy={applying} disabled={correcting} onclick={apply}>
-          {changed.length === 0 ? "Confirm, no changes" : `Confirm ${changed.length} ${changed.length === 1 ? "change" : "changes"}`}
-        </Button>
+      <form class="plate a-correct p-4 @min-[52rem]/main:mt-0" onsubmit={correct}>
+        <label for="correction" class="t-section mb-1 block">Not quite right?</label>
+        <p class="t-meta mb-3">For example “I used the whole bag of spinach”.</p>
+        <textarea id="correction" class="field" rows="2" bind:value={correction} disabled={correcting || applying} onkeydown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && e.currentTarget.form?.requestSubmit()}></textarea>
+        <div class="mt-2.5">
+          <Button type="submit" block busy={correcting} disabled={!correction.trim() || applying}>
+            {correcting ? "Updating…" : "Correct it"}
+          </Button>
+        </div>
+      </form>
+
+      <div class="sticky-bar a-bar">
+        <div class="grid gap-3">
+          <ErrorNote message={error} />
+          <Button
+            variant="primary"
+            class="w-full @min-[40rem]/main:ml-auto @min-[40rem]/main:w-auto @min-[40rem]/main:min-w-72"
+            busy={applying}
+            disabled={correcting}
+            onclick={apply}
+          >
+            {changed.length === 0 ? "Confirm, no changes" : `Confirm ${changed.length} ${changed.length === 1 ? "change" : "changes"}`}
+          </Button>
+        </div>
       </div>
-    </div>
     </div>
   {/if}
 </div>
