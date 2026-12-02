@@ -76,13 +76,13 @@ export async function suggest(): Promise<void> {
   }
 }
 
-export async function pickIdea(ideaKey: string): Promise<Meal | null> {
+export async function pickIdea(ideaKey: string, plannedFor: string): Promise<Meal | null> {
   const suggestions = cookState.suggestions;
   if (!suggestions || cookState.picking) return null;
   cookState.picking = ideaKey;
   cookState.pickError = "";
   try {
-    const meal = await api.pick(suggestions.id, ideaKey);
+    const meal = await api.pick(suggestions.id, ideaKey, plannedFor);
     cookState.picked[ideaKey] = meal.id;
     return meal;
   } catch (err) {

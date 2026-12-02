@@ -33,7 +33,12 @@ export interface AskOptions<T extends z.ZodType> {
   web?: WebSearch;
   /** Pictures sent with the user message (a receipt photo). */
   images?: { mime: string; data: Uint8Array }[];
-  /** Reasoning-free answers are what these calls want; keep them short. */
+  /**
+   * Writing that is followed rather than read once (a recipe): the recipe model, thinking it over
+   * before answering. Everything else is extraction and planning, quick and reasoning-free.
+   */
+  thorough?: boolean;
+  /** Answer tokens, plus the reasoning for thorough calls. */
   maxTokens?: number;
 }
 
@@ -111,7 +116,7 @@ interface ChatResponse {
 export function createOpenRouter(config: Config["openRouter"]): Ai {
   return {
     model: config.model,
-    async ask({ name, schema, system, user, web, images, maxTokens = 4000 }) {
+    async ask({ name, schema, system, user, web, images, thorough = false, maxTokens = 4000 }) {
       if (!config.apiKey) {
         throw new AiError("OPENROUTER_API_KEY is not set, so Cupboard can't reach the AI.", 503);
       }
@@ -125,7 +130,7 @@ export function createOpenRouter(config: Config["openRouter"]): Ai {
           ]
         : user;
       const body: Record<string, unknown> = {
-        model: config.model,
+        model: thorough ? config.recipeModel : config.model,
         messages: [
           { role: "system", content: system },
           { role: "user", content: userContent },
@@ -138,9 +143,9 @@ export function createOpenRouter(config: Config["openRouter"]): Ai {
         // Only route to providers that honour the schema.
         provider: { require_parameters: true },
         // Haiku 5.5 reasons by default, and its reasoning tokens count against max_tokens: a short
-        // structured answer would be cut off. These are extraction and planning calls; reasoning
-        // adds cost and seconds without helping them.
-        reasoning: { enabled: false },
+        // structured answer would be cut off. Extraction and planning calls don't gain from it;
+        // a recipe does, as a check that quantities, timings and steps agree.
+        reasoning: thorough ? { effort: "low" } : { enabled: false },
       };
       if (web) {
         body.plugins = [

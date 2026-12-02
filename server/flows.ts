@@ -23,6 +23,7 @@ import {
   addPreference,
   deleteDraft,
   deleteItem,
+  deleteMeal,
   deletePreference,
   getDraft,
   getItem,
@@ -35,6 +36,7 @@ import {
   recentMealTitles,
   saveDraft,
   saveSuggestions,
+  setMealPlan,
   type StoredMeal,
   updateItem,
   upsertItem,
@@ -320,10 +322,28 @@ export async function suggest(deps: Deps, hint: string | null): Promise<Suggesti
 }
 
 async function withUrl(mealie: Mealie, meal: StoredMeal): Promise<Meal> {
-  return { ...meal, mealieUrl: await mealie.recipeUrl(meal.mealieSlug) };
+  const { mealiePlanId: _planId, ...shown } = meal;
+  return { ...shown, mealieUrl: await mealie.recipeUrl(meal.mealieSlug) };
 }
 
-export async function pick(deps: Deps, suggestionsId: number, key: string): Promise<Meal> {
+/**
+ * Puts the meal on Mealie's meal planner for `date`, in place of its old entry. The planner is a
+ * mirror: when Mealie can't be reached the day still changes here, without an entry there.
+ */
+async function replan({ db, mealie }: Deps, meal: StoredMeal, date: string): Promise<StoredMeal> {
+  if (meal.mealiePlanId) {
+    await mealie.unplanMeal(meal.mealiePlanId).catch((error: Error) => {
+      console.error(`Couldn't take ${meal.mealieSlug} off Mealie's meal planner: ${error.message}`);
+    });
+  }
+  const planId = await mealie.planMeal(meal.mealieSlug, date).catch((error: Error) => {
+    console.error(`Couldn't put ${meal.mealieSlug} on Mealie's meal planner: ${error.message}`);
+    return null;
+  });
+  return setMealPlan(db, meal.id, date, planId)!;
+}
+
+export async function pick(deps: Deps, suggestionsId: number, key: string, plannedFor: string): Promise<Meal> {
   const { db, ai, mealie } = deps;
   const suggestions = getSuggestions(db, suggestionsId);
   const idea = suggestions?.ideas.find((candidate) => candidate.key === key);
@@ -346,6 +366,7 @@ export async function pick(deps: Deps, suggestionsId: number, key: string): Prom
     }
     if (!slug) {
       source = "ai";
+      const preferences = listPreferences(db);
       const recipe = await writeRecipe(ai, {
         title: idea.title,
         summary: idea.summary,
@@ -354,6 +375,8 @@ export async function pick(deps: Deps, suggestionsId: number, key: string): Prom
         servings: idea.servings ?? 2,
         uses: idea.uses.map((use) => use.name),
         mightNeed: idea.mightNeed,
+        dislikes: preferences.filter((p) => p.kind === "dislike").map((p) => p.text),
+        notes: preferences.filter((p) => p.kind === "note").map((p) => p.text),
       });
       slug = await mealie.createRecipe(recipe);
     }
@@ -361,10 +384,35 @@ export async function pick(deps: Deps, suggestionsId: number, key: string): Prom
 
   const meal = addMeal(
     db,
-    { title: idea.title, source, mealieSlug: slug, uses: idea.uses, mightNeed: idea.mightNeed },
+    {
+      title: idea.title,
+      source,
+      mealieSlug: slug,
+      uses: idea.uses,
+      mightNeed: idea.mightNeed,
+      plannedFor,
+      mealiePlanId: null,
+    },
     idea.toBuy,
   );
-  return withUrl(mealie, meal);
+  return withUrl(mealie, await replan(deps, meal, plannedFor));
+}
+
+export async function moveMeal(deps: Deps, mealId: number, plannedFor: string): Promise<Meal> {
+  const meal = getMeal(deps.db, mealId);
+  if (!meal) throw new FlowError("That meal isn't planned any more.", 404);
+  if (meal.cookedAt) throw new FlowError("That meal is already marked cooked.", 409);
+  return withUrl(deps.mealie, meal.plannedFor === plannedFor ? meal : await replan(deps, meal, plannedFor));
+}
+
+export async function removeMeal({ db, mealie }: Deps, mealId: number): Promise<void> {
+  const meal = getMeal(db, mealId);
+  if (!meal || !deleteMeal(db, mealId)) throw new FlowError("No such meal.", 404);
+  if (meal.mealiePlanId && !meal.cookedAt) {
+    await mealie.unplanMeal(meal.mealiePlanId).catch((error: Error) => {
+      console.error(`Couldn't take ${meal.mealieSlug} off Mealie's meal planner: ${error.message}`);
+    });
+  }
 }
 
 /** A meal whose Mealie link can't be made (Mealie down or not set up) keeps an empty `mealieUrl`. */
@@ -424,15 +472,18 @@ export async function correctCook(
 }
 
 export async function applyCook(deps: Deps, mealId: number, changes: LevelChange[]): Promise<Item[]> {
-  const { db, mealie } = deps;
+  const { db, mealie, config } = deps;
   const meal = getMeal(db, mealId);
   if (!meal) throw new FlowError("That meal isn't planned any more.", 404);
   db.transaction(() => {
     for (const change of changes) updateItem(db, change.itemId, { level: change.to });
     markMealCooked(db, mealId);
   })();
-  await mealie.markMade(meal.mealieSlug).catch((error: Error) => {
+  await mealie.markMade(meal.mealieSlug, new Date()).catch((error: Error) => {
     console.error(`Couldn't mark ${meal.mealieSlug} as made in Mealie: ${error.message}`);
   });
+  // Mealie's planner shows what was eaten when: cooked on another day, the entry moves there.
+  const cookedOn = today(config.timeZone);
+  if (meal.plannedFor !== cookedOn || !meal.mealiePlanId) await replan(deps, meal, cookedOn);
   return listItems(db);
 }

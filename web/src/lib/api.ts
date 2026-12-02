@@ -102,8 +102,10 @@ export const api = {
 
   // Suggestions and meals
   suggest: (hint?: string) => post<Suggestions>("/suggest", hint ? { hint } : {}),
-  pick: (suggestionId: number, ideaKey: string) => post<Meal>(`/suggest/${suggestionId}/pick`, { key: ideaKey }),
+  pick: (suggestionId: number, ideaKey: string, plannedFor: string) =>
+    post<Meal>(`/suggest/${suggestionId}/pick`, { key: ideaKey, plannedFor }),
   meals: () => get<MealsResponse>("/meals"),
+  moveMeal: (id: number, plannedFor: string) => patch<Meal>(`/meals/${id}`, { plannedFor }),
   deleteMeal: (id: number) => del<{ ok: true }>(`/meals/${id}`),
 
   // Cooking

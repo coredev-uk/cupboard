@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CATEGORIES, type Item, type Preference } from "../../shared/api.ts";
-import type { RecipeSummary, SchemaRecipe } from "../mealie.ts";
+import type { RecipeSummary, WrittenRecipe } from "../mealie.ts";
 import type { Ai } from "./openrouter.ts";
 
 export const ideasSchema = z.object({
@@ -150,9 +150,31 @@ const recipeSchema = z.object({
   cookMinutes: z.number().int(),
   ingredients: z.array(z.string().min(1)),
   steps: z.array(z.string().min(1)),
+  notes: z.array(z.object({ title: z.string().min(1), text: z.string().min(1) })),
 });
 
-const isoMinutes = (minutes: number) => `PT${Math.max(0, Math.round(minutes))}M`;
+const RECIPE_SYSTEM = `You are an experienced home cook writing a recipe for a UK household's recipe
+library. They will cook from it step by step, so it must be correct, complete and easy to follow
+without guessing.
+
+- British English, UK ingredient names, metric quantities (g, ml, tbsp, tsp). Oven temperatures as
+  "200°C (180°C fan, gas 6)".
+- name: the dish's plain name. description: two or three sentences on what it is and what makes it good.
+- ingredients: one per line, quantity first, then the ingredient and how it's prepared
+  ("2 garlic cloves, finely chopped", "1 tbsp olive oil"). Quantities are for the servings asked for.
+  List everything the steps use, oil, salt and pepper included, and nothing they don't. An
+  ingredient used in two places says so ("20g butter (half for the mushrooms, half for the eggs)").
+- steps: in the order they're done. Each is a short paragraph: what to do, in which pan or tray, at
+  what heat, for how long, and how to tell it's ready ("until the onion is soft and golden, 8–10
+  minutes"). Quantities in the steps match the ingredient list. Start slow jobs (oven, boiling water,
+  potatoes, rice) early, so everything is ready together. Meat, poultry and fish are cooked safely,
+  and the step says how to check (chicken: no pink and juices run clear, 75°C in the thickest part);
+  eggs are cooked the way the dish is meant to be.
+- prepMinutes and cookMinutes are realistic for a home cook and match the steps.
+- notes: up to three short, useful ones (a swap, making ahead, keeping leftovers); none rather than filler.
+
+Before answering, read it back as the cook would: every ingredient is used, quantities agree between
+the list and the steps, the timings add up, and nothing contradicts anything else.`;
 
 /** Writes a full recipe for an "ai" idea, ready for Mealie. */
 export async function writeRecipe(
@@ -164,26 +186,22 @@ export async function writeRecipe(
     servings: number;
     uses: string[];
     mightNeed: string[];
+    dislikes: string[];
+    notes: string[];
   },
-): Promise<SchemaRecipe> {
+): Promise<WrittenRecipe> {
   const { value } = await ai.ask({
     name: "recipe",
     schema: recipeSchema,
-    system:
-      "You write clear home recipes in British English with metric quantities (g, ml, tbsp, tsp). Ingredients are one per line with quantity first. Steps are short, numbered by order, one action each.",
+    system: RECIPE_SYSTEM,
     user: `Write the recipe for "${idea.title}": ${idea.summary}
-It should take about ${idea.minutes} minutes in total and serve ${idea.servings}.
-Built around: ${idea.uses.join(", ") || "store-cupboard basics"}.
-Missing ingredients the cook may buy: ${idea.mightNeed.join(", ") || "none"}.`,
+It serves ${idea.servings} and should take about ${idea.minutes} minutes in total.
+From their kitchen: ${idea.uses.join(", ") || "store-cupboard basics"}.
+They may buy: ${idea.mightNeed.join(", ") || "nothing extra"}.
+Never use: ${idea.dislikes.join(", ") || "no restrictions"}.
+Household notes: ${idea.notes.join("; ") || "none"}.`,
+    thorough: true,
+    maxTokens: 8000,
   });
-  return {
-    name: value.name,
-    description: value.description,
-    recipeYield: `${value.servings} servings`,
-    prepTime: isoMinutes(value.prepMinutes),
-    cookTime: isoMinutes(value.cookMinutes),
-    totalTime: isoMinutes(value.prepMinutes + value.cookMinutes),
-    recipeIngredient: value.ingredients,
-    recipeInstructions: value.steps,
-  };
+  return value;
 }

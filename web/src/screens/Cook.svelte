@@ -6,6 +6,7 @@
   import PageHeader from "../components/PageHeader.svelte";
   import Waiting from "../components/Waiting.svelte";
   import { api, errorMessage } from "../lib/api";
+  import { dinnerLabel, planDays } from "../lib/format";
   import { navigate } from "../lib/router.svelte";
   import { cookState, pickIdea, showNotice, suggest } from "../lib/store.svelte";
 
@@ -24,11 +25,19 @@
   let justAdded = $state<number | null>(null);
   let confirmRemove = $state<number | null>(null);
   let removing = $state(false);
+  let moving = $state<number | null>(null);
+  // The server's day (the household's time zone) replaces the phone's once meals have loaded.
+  const phoneToday = new Date().toLocaleDateString("en-CA");
+  let today = $state(phoneToday);
+  let planFor = $state(phoneToday);
 
   async function loadMeals() {
     mealsError = "";
     try {
-      meals = (await api.meals()).meals;
+      const response = await api.meals();
+      meals = response.meals;
+      if (planFor < response.today) planFor = response.today;
+      today = response.today;
     } catch (err) {
       mealsError = errorMessage(err);
     }
@@ -44,12 +53,15 @@
   );
 
   async function pick(idea: Idea) {
-    const meal = await pickIdea(idea.key);
+    const day = planFor;
+    const meal = await pickIdea(idea.key, day);
     if (!meal) return;
     justAdded = meal.id;
     await loadMeals();
+    const when = dinnerLabel(day, today);
+    const planned = `Saved to Mealie and planned for ${when === "Tonight" || when === "Tomorrow" ? when.toLowerCase() : when}.`;
     showNotice(
-      idea.toBuy.length > 0 ? "Saved to Mealie. What's missing is on your list." : "Saved to Mealie.",
+      idea.toBuy.length > 0 ? `${planned} What's missing is on your list.` : planned,
       idea.toBuy.length > 0 ? { href: "/list", label: "List" } : null,
     );
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -67,6 +79,19 @@
       mealsError = errorMessage(err);
     } finally {
       removing = false;
+    }
+  }
+
+  async function moveMeal(meal: Meal, plannedFor: string) {
+    moving = meal.id;
+    mealsError = "";
+    try {
+      const moved = await api.moveMeal(meal.id, plannedFor);
+      meals = (meals ?? []).map((m) => (m.id === moved.id ? moved : m)).sort((a, b) => a.plannedFor.localeCompare(b.plannedFor));
+    } catch (err) {
+      mealsError = errorMessage(err);
+    } finally {
+      moving = null;
     }
   }
 
@@ -93,8 +118,22 @@
             <div class="flex flex-wrap items-center gap-2">
               <span class="tag tag-plain">{SOURCE_LABEL[meal.source]}</span>
               {#if justAdded === meal.id}<span class="tag tag-info">Just added</span>{/if}
+              {#if meal.plannedFor < today}<span class="tag tag-warn">Not cooked yet</span>{/if}
             </div>
             <h3 class="mt-1.5 text-[1.125rem] leading-tight font-bold">{meal.title}</h3>
+            <label class="mt-2.5 flex items-center gap-2.5">
+              <span class="t-label shrink-0">Dinner for</span>
+              <select
+                class="field min-w-0 flex-1"
+                value={meal.plannedFor}
+                disabled={moving !== null}
+                onchange={(e) => moveMeal(meal, e.currentTarget.value)}
+              >
+                {#each planDays(today, meal.plannedFor) as day (day.value)}
+                  <option value={day.value}>{day.label}</option>
+                {/each}
+              </select>
+            </label>
             {#if meal.uses.length > 0}
               <p class="t-meta mt-1.5">Uses {meal.uses.map((use) => use.name).join(", ")}</p>
             {/if}
@@ -174,6 +213,14 @@
         {suggestions.dayType === "weeknight" ? "Weeknight" : "Weekend"}:
         {suggestions.maxMinutes ? `up to ${suggestions.maxMinutes} minutes` : "no time limit"}{suggestions.hint ? ` · “${suggestions.hint}”` : ""}
       </p>
+      <label class="mb-3 flex max-w-sm items-center gap-2.5">
+        <span class="t-label shrink-0">Plan for</span>
+        <select class="field min-w-0 flex-1" bind:value={planFor} disabled={cookState.picking !== null}>
+          {#each planDays(today) as day (day.value)}
+            <option value={day.value}>{day.label}</option>
+          {/each}
+        </select>
+      </label>
       <ErrorNote message={cookState.pickError} />
       <ul class="ideas m-0 mt-3 list-none p-0">
         {#each suggestions.ideas as idea, index (idea.key)}

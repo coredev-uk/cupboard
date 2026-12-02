@@ -331,9 +331,14 @@ interface MealRow {
   might_need: string;
   picked_at: string;
   cooked_at: string | null;
+  planned_for: string;
+  mealie_plan_id: string | null;
 }
 
-export type StoredMeal = Omit<Meal, "mealieUrl">;
+export type StoredMeal = Omit<Meal, "mealieUrl"> & {
+  /** The meal's entry on Mealie's meal planner; null when it couldn't be made. */
+  mealiePlanId: string | null;
+};
 
 const toMeal = (row: MealRow): StoredMeal => ({
   id: row.id,
@@ -344,6 +349,8 @@ const toMeal = (row: MealRow): StoredMeal => ({
   mightNeed: JSON.parse(row.might_need) as string[],
   pickedAt: row.picked_at,
   cookedAt: row.cooked_at,
+  plannedFor: row.planned_for,
+  mealiePlanId: row.mealie_plan_id,
 });
 
 /** Saves a picked meal and the everyday ingredients it needs (the shopping list's meal lines). */
@@ -354,9 +361,9 @@ export function addMeal(
 ): StoredMeal {
   return db.transaction(() => {
     const row = db
-      .query<MealRow, [string, string, string, string, string, string]>(
-        `INSERT INTO meals (title, source, mealie_slug, uses, might_need, picked_at)
-         VALUES (?, ?, ?, ?, ?, ?) RETURNING *`,
+      .query<MealRow, [string, string, string, string, string, string, string, string | null]>(
+        `INSERT INTO meals (title, source, mealie_slug, uses, might_need, picked_at, planned_for, mealie_plan_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
       )
       .get(
         meal.title,
@@ -365,6 +372,8 @@ export function addMeal(
         JSON.stringify(meal.uses),
         JSON.stringify(meal.mightNeed),
         now(),
+        meal.plannedFor,
+        meal.mealiePlanId,
       )!;
     const insertNeed = db.query(
       "INSERT INTO needs (meal_id, name, name_key, category) VALUES (?, ?, ?, ?)",
@@ -381,9 +390,20 @@ export function getMeal(db: Db, id: number): StoredMeal | null {
 
 export function listPlannedMeals(db: Db): StoredMeal[] {
   return db
-    .query<MealRow, []>("SELECT * FROM meals WHERE cooked_at IS NULL ORDER BY picked_at DESC, id DESC")
+    .query<MealRow, []>(
+      "SELECT * FROM meals WHERE cooked_at IS NULL ORDER BY planned_for, picked_at DESC, id DESC",
+    )
     .all()
     .map(toMeal);
+}
+
+export function setMealPlan(db: Db, id: number, plannedFor: string, mealiePlanId: string | null): StoredMeal | null {
+  const row = db
+    .query<MealRow, [string, string | null, number]>(
+      "UPDATE meals SET planned_for = ?, mealie_plan_id = ? WHERE id = ? RETURNING *",
+    )
+    .get(plannedFor, mealiePlanId, id);
+  return row ? toMeal(row) : null;
 }
 
 export function recentMealTitles(db: Db, limit: number): string[] {

@@ -13,6 +13,8 @@ export interface Config {
     baseUrl: string;
     apiKey: string | null;
     model: string;
+    /** Writes the recipes Cupboard saves to Mealie: read and cooked from, so worth a stronger model. */
+    recipeModel: string;
     /** Speech-to-text model for recorded dictation. */
     transcribeModel: string;
   };
@@ -37,6 +39,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       baseUrl: trimSlash(env.OPENROUTER_BASE_URL ?? "https://openrouter.ai/api/v1"),
       apiKey: env.OPENROUTER_API_KEY || null,
       model: env.OPENROUTER_MODEL || "anthropic/claude-haiku-5.5",
+      recipeModel: env.OPENROUTER_RECIPE_MODEL || "anthropic/claude-sonnet-5.5",
       transcribeModel: env.OPENROUTER_TRANSCRIBE_MODEL || "openai/whisper-large-v3-turbo",
     },
     mealie: {

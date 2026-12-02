@@ -104,6 +104,13 @@ const MIGRATIONS: string[] = [
   ALTER TABLE items ADD COLUMN list_skipped INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE needs ADD COLUMN skipped INTEGER NOT NULL DEFAULT 0;
   `,
+  // The day a meal is planned for, and its entry on Mealie's meal planner. Meals picked before
+  // this are for the day they were picked.
+  `
+  ALTER TABLE meals ADD COLUMN planned_for TEXT NOT NULL DEFAULT '';
+  UPDATE meals SET planned_for = substr(picked_at, 1, 10);
+  ALTER TABLE meals ADD COLUMN mealie_plan_id TEXT;
+  `,
 ];
 
 export type Db = Database;
