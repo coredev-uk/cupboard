@@ -52,6 +52,26 @@ describe("strictJsonSchema", () => {
 });
 
 describe("voice updates", () => {
+  test("an update that changes both an item's name and its place is a new item instead", () => {
+    const { db } = setup();
+    const tomatoes = upsertItem(db, { name: "cherry tomatoes", category: "veg", location: "fridge", level: "plenty" });
+    const cheese = upsertItem(db, { name: "cheddar", category: "dairy", location: "fridge", level: "plenty" });
+    const draft = resolveChanges(db, {
+      changes: [
+        // A different food that shares a word, pointed at the tomatoes: added, tomatoes untouched.
+        { action: "update", itemId: tomatoes.id, name: "tomato puree", category: "tins and jars", location: "cupboard", level: "plenty", useBy: null, dateKind: "best-before", brand: null },
+        // A real move keeps the name, so it stays an update.
+        { action: "update", itemId: cheese.id, name: "cheddar", category: "dairy", location: "freezer", level: "plenty", useBy: null, dateKind: "best-before", brand: null },
+      ],
+      preferences: [],
+      unclear: [],
+    });
+    expect(draft.changes.map((c) => [c.action, c.itemId, c.name])).toEqual([
+      ["add", null, "tomato puree"],
+      ["update", cheese.id, "cheddar"],
+    ]);
+  });
+
   test("merges into existing items, drops unknown ids and keeps dates only for the fridge", () => {
     const { db } = setup();
     const rice = upsertItem(db, { name: "basmati rice", category: "carbs", location: "cupboard", level: "plenty", brand: "Tilda" });

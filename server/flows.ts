@@ -86,7 +86,9 @@ function parseContext({ db, config }: Deps) {
 /**
  * Turns the AI's answer into checked changes: ids that don't exist are dropped (an "update" of an
  * unknown item becomes an "add"), an "add" that matches an existing item by name and place merges
- * into it, and dates that aren't real dates are cleared.
+ * into it, and dates that aren't real dates are cleared. An "update" that would change both an
+ * item's name and its place is a different food mistaken for it, so it becomes an "add" and the
+ * item is left alone: a real rename keeps the place, and a real move keeps the name.
  */
 export function resolveChanges(
   db: Db,
@@ -95,6 +97,9 @@ export function resolveChanges(
   const changes: StockChange[] = [];
   result.changes.forEach((raw, index) => {
     let before = raw.itemId === null ? null : getItem(db, raw.itemId);
+    if (before && nameKey(before.name) !== nameKey(raw.name) && before.location !== raw.location) {
+      before = null;
+    }
     if (!before && raw.action === "remove") return;
     if (!before) {
       const sameName = listItems(db).find(
