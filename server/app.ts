@@ -218,7 +218,9 @@ export function createApp(deps: Deps & { matcher: Matcher }, webDir?: string) {
       // What's in stock is what's likely to be said, so it steers the spelling.
       const names = [...new Set(listItems(db).map((item) => item.name))].slice(0, 60);
       const prompt = `A household's kitchen stock update, British English.${names.length ? ` Items: ${names.join(", ")}.` : ""}`;
-      return c.json<Transcript>({ text: await deps.ai.transcribe(audio, format, prompt) });
+      const heard = await deps.ai.transcribe(audio, format, prompt);
+      // Speech models answer noise with a lone full stop or similar; no words means nothing heard.
+      return c.json<Transcript>({ text: /[\p{L}\p{N}]/u.test(heard) ? heard : "" });
     })
     .post("/voice", async (c) => c.json(await startDraft(deps, (await body(c, text)).text)))
     .post("/voice/:id/correct", async (c) => {
