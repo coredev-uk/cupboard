@@ -223,6 +223,30 @@ describe("API", () => {
     expect(await response.json()).toEqual({ error: "The name is too long." });
   });
 
+  test("a recording is transcribed with the stock's names as a hint, and odd uploads are refused", async () => {
+    const { db, deps } = setup();
+    const ai = fakeAi({}, "two tins of chickpeas");
+    const app = createApp({ ...deps, ai, matcher: new Matcher(db, ai) });
+    upsertItem(db, { name: "gochujang", category: "tins and jars", location: "cupboard", level: "low" });
+    const send = (type: string, bytes: number) =>
+      app.request("/api/transcribe", {
+        method: "POST",
+        body: new Uint8Array(bytes),
+        headers: { "Content-Type": type },
+      });
+
+    const ok = await send("audio/mp4", 64);
+    expect(await ok.json()).toEqual({ text: "two tins of chickpeas" });
+    expect(ai.transcribed).toHaveLength(1);
+    expect(ai.transcribed[0]!.format).toBe("m4a");
+    expect(ai.transcribed[0]!.prompt).toContain("gochujang");
+
+    expect((await send("audio/webm;codecs=opus", 64)).status).toBe(200);
+    expect(ai.transcribed[1]!.format).toBe("webm");
+    expect((await send("video/mp4", 64)).status).toBe(400);
+    expect((await send("audio/mp4", 0)).status).toBe(400);
+  });
+
   test("planned meals still list when Mealie can't make their links", async () => {
     const mealie = fakeMealie();
     mealie.recipeUrl = async () => {

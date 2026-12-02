@@ -10,6 +10,7 @@ import {
   type ApiError,
   type Settings,
   type StockResponse,
+  type Transcript,
 } from "../shared/api.ts";
 import { join } from "node:path";
 import { AiError } from "./ai/openrouter.ts";
@@ -89,6 +90,20 @@ const levelChange = z.object({
   to: z.enum(LEVELS),
 });
 const minutes = z.number().int().min(5).max(600).nullable();
+
+/** The recording types browsers produce, by the format name the transcription API takes. */
+const AUDIO_FORMATS: Record<string, string> = {
+  "audio/mp4": "m4a",
+  "audio/x-m4a": "m4a",
+  "audio/aac": "aac",
+  "audio/webm": "webm",
+  "audio/ogg": "ogg",
+  "audio/wav": "wav",
+  "audio/x-wav": "wav",
+  "audio/mpeg": "mp3",
+};
+/** About ten minutes of compressed speech; dictation is seconds. */
+const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 
 const FIELD_NAMES: Record<string, string> = {
   name: "The name",
@@ -191,6 +206,20 @@ export function createApp(deps: Deps & { matcher: Matcher }, webDir?: string) {
       return c.json({ ok: true });
     })
 
+    .post("/transcribe", async (c) => {
+      const type = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+      const format = AUDIO_FORMATS[type];
+      if (!format) throw new FlowError("That recording isn't in a format Cupboard can read.");
+      const declared = Number(c.req.header("content-length") ?? 0);
+      if (declared > MAX_AUDIO_BYTES) throw new FlowError("That recording is too long.");
+      const audio = new Uint8Array(await c.req.arrayBuffer());
+      if (audio.byteLength === 0) throw new FlowError("The recording was empty. Try again.");
+      if (audio.byteLength > MAX_AUDIO_BYTES) throw new FlowError("That recording is too long.");
+      // What's in stock is what's likely to be said, so it steers the spelling.
+      const names = [...new Set(listItems(db).map((item) => item.name))].slice(0, 60);
+      const prompt = `A household's kitchen stock update, British English.${names.length ? ` Items: ${names.join(", ")}.` : ""}`;
+      return c.json<Transcript>({ text: await deps.ai.transcribe(audio, format, prompt) });
+    })
     .post("/voice", async (c) => c.json(await startDraft(deps, (await body(c, text)).text)))
     .post("/voice/:id/correct", async (c) => {
       const input = await body(

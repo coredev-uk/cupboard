@@ -27,7 +27,7 @@ Voice-first and loose by design. Stock is three levels (plenty, low, gone), not 
 ## Operating Context
 
 - Self-hosted behind an authenticating proxy; the app has no login of its own.
-- Input is text boxes filled by dictation. A browser mic button (`webkitSpeechRecognition`) is optional, where supported.
+- Input is text boxes: typed, filled by a dictation keyboard, or from the mic button, which records in the browser and has the server transcribe it (OpenRouter speech-to-text). On iOS, home-screen web apps ask for the microphone again on each launch; that's WebKit's, not ours.
 - AI goes through OpenRouter. A suggestion takes 5 to 20 seconds; importing a recipe into Mealie is slow too. Tesco blocks scraping, so product matching is an AI web lookup per new item, remembered per item, with manual "paste a link and price" as the fallback.
 - Screens: Stock, Confirm (a draft from speech), Cook (ideas, planned meals, after-cooking check), List (the chosen shop), Settings.
 
