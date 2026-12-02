@@ -21,24 +21,31 @@ export interface RecipeDetail {
   ingredients: string[];
 }
 
-/** A recipe in schema.org form, which Mealie imports through `create/html-or-json`. */
-export interface SchemaRecipe {
+/** A recipe Cupboard wrote, saved through Mealie's own recipe fields. */
+export interface WrittenRecipe {
   name: string;
   description: string;
-  recipeYield: string;
-  prepTime: string;
-  cookTime: string;
-  totalTime: string;
-  recipeIngredient: string[];
-  recipeInstructions: string[];
+  servings: number;
+  prepMinutes: number;
+  cookMinutes: number;
+  /** One per line, quantity first. */
+  ingredients: string[];
+  steps: string[];
+  /** Swaps, making ahead, leftovers. */
+  notes: { title: string; text: string }[];
 }
 
 export interface Mealie {
   listRecipes(): Promise<RecipeSummary[]>;
   getRecipe(slug: string): Promise<RecipeDetail>;
   importUrl(url: string): Promise<string>;
-  createRecipe(recipe: SchemaRecipe): Promise<string>;
-  markMade(slug: string): Promise<void>;
+  createRecipe(recipe: WrittenRecipe): Promise<string>;
+  /** Puts the recipe on the meal planner as that day's dinner; returns the plan entry's id. */
+  planMeal(slug: string, date: string): Promise<string>;
+  /** Takes an entry off the meal planner; one already gone is fine. */
+  unplanMeal(planId: string): Promise<void>;
+  /** What Mealie's "I made this" does: a timeline entry and the household's last-made date. */
+  markMade(slug: string, at: Date): Promise<void>;
   recipeUrl(slug: string): Promise<string>;
 }
 
@@ -80,6 +87,9 @@ export function createMealie(config: Config["mealie"]): Mealie {
     return (await response.json()) as T;
   }
 
+  const recipeId = async (slug: string) =>
+    (await call<{ id: string }>(`/api/recipes/${encodeURIComponent(slug)}`)).id;
+
   return {
     async listRecipes() {
       const recipes: RecipeSummary[] = [];
@@ -116,26 +126,86 @@ export function createMealie(config: Config["mealie"]): Mealie {
       });
     },
 
-    createRecipe(recipe) {
-      const data = JSON.stringify({
-        "@context": "https://schema.org",
-        "@type": "Recipe",
-        ...recipe,
-        recipeInstructions: recipe.recipeInstructions.map((text) => ({
-          "@type": "HowToStep",
-          text,
-        })),
-      });
-      return call<string>("/api/recipes/create/html-or-json", {
+    async createRecipe(recipe) {
+      const slug = await call<string>("/api/recipes", {
         method: "POST",
-        body: JSON.stringify({ data, includeTags: false, includeCategories: false }),
+        body: JSON.stringify({ name: recipe.name }),
       });
+      const minutes = (value: number) => `${Math.max(0, Math.round(value))} minutes`;
+      try {
+        await call(`/api/recipes/${encodeURIComponent(slug)}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            description: recipe.description,
+            recipeServings: recipe.servings,
+            recipeYield: `${recipe.servings} ${recipe.servings === 1 ? "serving" : "servings"}`,
+            prepTime: minutes(recipe.prepMinutes),
+            // Mealie calls the cooking time "performTime".
+            performTime: minutes(recipe.cookMinutes),
+            totalTime: minutes(recipe.prepMinutes + recipe.cookMinutes),
+            recipeIngredient: recipe.ingredients.map((line) => ({
+              note: line,
+              display: line,
+              originalText: line,
+              quantity: 0,
+              unit: null,
+              food: null,
+              referenceId: crypto.randomUUID(),
+            })),
+            recipeInstructions: recipe.steps.map((text) => ({
+              title: "",
+              summary: "",
+              text,
+              ingredientReferences: [],
+            })),
+            notes: recipe.notes,
+          }),
+        });
+      } catch (error) {
+        // Don't leave an empty recipe behind in the library.
+        await call(`/api/recipes/${encodeURIComponent(slug)}`, { method: "DELETE" }).catch(() => {});
+        throw error;
+      }
+      return slug;
     },
 
-    async markMade(slug) {
+    async planMeal(slug, date) {
+      const entry = await call<{ id: number }>("/api/households/mealplans", {
+        method: "POST",
+        body: JSON.stringify({
+          date,
+          entryType: "dinner",
+          title: "",
+          text: "",
+          recipeId: await recipeId(slug),
+        }),
+      });
+      return String(entry.id);
+    },
+
+    async unplanMeal(planId) {
+      try {
+        await call(`/api/households/mealplans/${encodeURIComponent(planId)}`, { method: "DELETE" });
+      } catch (error) {
+        if (!(error instanceof MealieError && error.status === 404)) throw error;
+      }
+    },
+
+    async markMade(slug, at) {
+      const timestamp = at.toISOString();
+      await call("/api/recipes/timeline/events", {
+        method: "POST",
+        body: JSON.stringify({
+          recipeId: await recipeId(slug),
+          subject: "Made this",
+          eventType: "info",
+          eventMessage: "Marked cooked in Cupboard.",
+          timestamp,
+        }),
+      });
       await call(`/api/recipes/${encodeURIComponent(slug)}/last-made`, {
         method: "PATCH",
-        body: JSON.stringify({ timestamp: new Date().toISOString() }),
+        body: JSON.stringify({ timestamp }),
       });
     },
 

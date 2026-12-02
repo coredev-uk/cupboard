@@ -184,7 +184,10 @@ export interface Suggestions {
   ideas: Idea[];
 }
 
-/** POST /api/suggest/:id/pick { key } → Meal (the recipe saved to or found in Mealie). */
+/**
+ * POST /api/suggest/:id/pick { key, plannedFor? } → Meal: the recipe saved to or found in Mealie,
+ * and put on Mealie's meal planner as that day's dinner (`plannedFor` YYYY-MM-DD, today if left out).
+ */
 export interface Meal {
   id: number;
   title: string;
@@ -196,11 +199,19 @@ export interface Meal {
   mightNeed: string[];
   pickedAt: string;
   cookedAt: string | null;
+  /** YYYY-MM-DD: the dinner it's planned for. Marked cooked on another day, it moves to that day. */
+  plannedFor: string;
 }
 
-/** GET /api/meals → { meals: Meal[] }: picked and not yet cooked, newest first. DELETE /api/meals/:id drops one. */
+/**
+ * GET /api/meals → MealsResponse: picked and not yet cooked, soonest day first.
+ * PATCH /api/meals/:id { plannedFor } → Meal: moves it to another day, on Mealie's planner too.
+ * DELETE /api/meals/:id drops one, and its meal planner entry.
+ */
 export interface MealsResponse {
   meals: Meal[];
+  /** YYYY-MM-DD in the household's time zone. */
+  today: string;
 }
 
 // ── Cooking ──────────────────────────────────────────────────────────────────────────────────

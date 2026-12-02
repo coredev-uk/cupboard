@@ -9,6 +9,7 @@ import {
   LOCATIONS,
   PREFERENCE_KINDS,
   type ApiError,
+  type MealsResponse,
   type Settings,
   type StockResponse,
   type Transcript,
@@ -22,9 +23,11 @@ import {
   correctDraft,
   type Deps,
   FlowError,
+  moveMeal,
   pick,
   plannedMeals,
   proposeCook,
+  removeMeal,
   startDraft,
   startReceiptDraft,
   suggest,
@@ -37,7 +40,6 @@ import { nameKey } from "./names.ts";
 import {
   addPreference,
   deleteItem,
-  deleteMeal,
   deletePreference,
   getItem,
   getSettings,
@@ -275,12 +277,21 @@ export function createApp(deps: Deps & { matcher: Matcher }, webDir?: string) {
       return c.json(await suggest(deps, hint || null));
     })
     .post("/suggest/:id/pick", async (c) => {
-      const { key } = await body(c, z.object({ key: z.string() }));
-      return c.json(await pick(deps, idParam(c), key));
+      const { key, plannedFor } = await body(c, z.object({ key: z.string(), plannedFor: isoDate.optional() }));
+      return c.json(await pick(deps, idParam(c), key, plannedFor ?? today(config.timeZone)));
     })
-    .get("/meals", async (c) => c.json({ meals: await plannedMeals(deps, listPlannedMeals(db)) }))
-    .delete("/meals/:id", (c) => {
-      if (!deleteMeal(db, idParam(c))) throw new FlowError("No such meal.", 404);
+    .get("/meals", async (c) =>
+      c.json({
+        meals: await plannedMeals(deps, listPlannedMeals(db)),
+        today: today(config.timeZone),
+      } satisfies MealsResponse),
+    )
+    .patch("/meals/:id", async (c) => {
+      const { plannedFor } = await body(c, z.object({ plannedFor: isoDate }));
+      return c.json(await moveMeal(deps, idParam(c), plannedFor));
+    })
+    .delete("/meals/:id", async (c) => {
+      await removeMeal(deps, idParam(c));
       return c.json({ ok: true });
     })
     .post("/meals/:id/cooked", async (c) => c.json(await proposeCook(deps, idParam(c))))

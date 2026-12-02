@@ -30,6 +30,23 @@ function dayNumber(iso: string): number {
   return Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1) / DAY;
 }
 
+/** The dinner a day is for, next to today: "Tonight", "Tomorrow", "Last night", else "Fri 5 Dec". */
+export function dinnerLabel(day: string, today: string): string {
+  const days = dayNumber(day) - dayNumber(today);
+  if (days === 0) return "Tonight";
+  if (days === 1) return "Tomorrow";
+  if (days === -1) return "Last night";
+  return dateFormat.format(new Date(dayNumber(day) * DAY));
+}
+
+/** The days a meal can be planned for: today and the six after, plus `current` if it's another day. */
+export function planDays(today: string, current?: string): { value: string; label: string }[] {
+  const start = dayNumber(today);
+  const days = Array.from({ length: 7 }, (_, offset) => new Date((start + offset) * DAY).toISOString().slice(0, 10));
+  if (current && !days.includes(current)) days.push(current);
+  return days.sort().map((value) => ({ value, label: dinnerLabel(value, today) }));
+}
+
 /**
  * Past a best-before is "past" (use it first, shown as calmly as "soon"); past a use-by is "over"
  * (a safety date, shown as an alert).

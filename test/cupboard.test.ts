@@ -5,7 +5,17 @@ import { strictJsonSchema } from "../server/ai/openrouter.ts";
 import { createApp } from "../server/app.ts";
 import { openDb } from "../server/db.ts";
 import { loadConfig } from "../server/env.ts";
-import { applyDraft, dropShopBrand, pick, resolveChanges, startDraft, suggest, type Deps } from "../server/flows.ts";
+import {
+  applyCook,
+  applyDraft,
+  dropShopBrand,
+  pick,
+  resolveChanges,
+  startDraft,
+  suggest,
+  type Deps,
+} from "../server/flows.ts";
+import { today } from "../server/time.ts";
 import { buildList, Matcher } from "../server/list.ts";
 import { coveredByStaple, nameKey } from "../server/names.ts";
 import { addMeal, addPreference, listItems, upsertItem } from "../server/store.ts";
@@ -19,6 +29,8 @@ function setup(handlers: Record<string, Handler> = {}, recipes = fakeMealie()) {
 }
 
 const lines = (list: ShoppingList) => list.groups.flatMap((group) => group.lines);
+/** A meal picked for a day, not yet on Mealie's planner. */
+const planned = { plannedFor: "2030-01-01", mealiePlanId: null };
 
 describe("names", () => {
   test("plurals and case share a key", () => {
@@ -179,7 +191,7 @@ describe("shopping list (Tesco)", () => {
     upsertItem(db, { name: "eggs", category: "dairy", location: "fridge", level: "plenty" });
     upsertItem(db, { name: "sea salt", category: "other", location: "cupboard", level: "gone" });
     addPreference(db, "staple", "salt");
-    addMeal(db, { title: "Fried rice", source: "ai", mealieSlug: "fried-rice", uses: [], mightNeed: [] }, [
+    addMeal(db, { title: "Fried rice", source: "ai", mealieSlug: "fried-rice", uses: [], mightNeed: [], ...planned }, [
       { name: "spring onions", category: "veg" as Category },
       { name: "Rice", category: "carbs" as Category },
     ]);
@@ -201,7 +213,7 @@ describe("shopping list (Tesco)", () => {
     const matcher = new Matcher(db, deps.ai);
     const app = createApp({ ...deps, matcher });
     upsertItem(db, { name: "milk", category: "dairy", location: "fridge", level: "gone" });
-    addMeal(db, { title: "Soup", source: "ai", mealieSlug: "soup", uses: [], mightNeed: [] }, [
+    addMeal(db, { title: "Soup", source: "ai", mealieSlug: "soup", uses: [], mightNeed: [], ...planned }, [
       { name: "leeks", category: "veg" },
     ]);
     const keys = lines(buildList(db)).map((line) => line.key);
@@ -219,7 +231,7 @@ describe("shopping list (Tesco)", () => {
     const { db, deps } = setup();
     const app = createApp({ ...deps, matcher: new Matcher(db, deps.ai) });
     const jam = upsertItem(db, { name: "jam", category: "other", location: "cupboard", level: "low" });
-    addMeal(db, { title: "Soup", source: "ai", mealieSlug: "soup", uses: [], mightNeed: [] }, [
+    addMeal(db, { title: "Soup", source: "ai", mealieSlug: "soup", uses: [], mightNeed: [], ...planned }, [
       { name: "leeks", category: "veg" },
     ]);
     const names = () => lines(buildList(db)).map((line) => line.name);
@@ -376,7 +388,7 @@ describe("API", () => {
       throw new Error("Mealie is down");
     };
     const { db, deps } = setup({}, mealie);
-    addMeal(db, { title: "Soup", source: "ai", mealieSlug: "soup", uses: [], mightNeed: [] }, []);
+    addMeal(db, { title: "Soup", source: "ai", mealieSlug: "soup", uses: [], mightNeed: [], ...planned }, []);
     const app = createApp({ ...deps, matcher: new Matcher(db, deps.ai) });
     const { meals } = (await (await app.request("/api/meals")).json()) as { meals: { title: string; mealieUrl: string }[] };
     expect(meals.map(({ title, mealieUrl }) => [title, mealieUrl])).toEqual([["Soup", ""]]);
@@ -465,7 +477,7 @@ describe("suggestions", () => {
   test("a web recipe Mealie can't import is written instead, and its needs join the list", async () => {
     const mealie = fakeMealie();
     mealie.failImport = true;
-    const { db, deps } = setup(
+    const { db, deps, ai } = setup(
       {
         meal_ideas: () => ({ value: { ideas: [idea({ source: "web", searchQuery: "traybake" })] } }),
         recipe_page: () => ({
@@ -481,20 +493,57 @@ describe("suggestions", () => {
             cookMinutes: 30,
             ingredients: ["4 chicken thighs"],
             steps: ["Roast."],
+            notes: [],
           },
         }),
       },
       mealie,
     );
     addPreference(db, "staple", "salt");
+    addPreference(db, "dislike", "coriander");
     const suggestions = await suggest(deps, "something with chicken");
     expect(suggestions.ideas[0]!.source).toBe("web");
-    const meal = await pick(deps, suggestions.id, "i0");
+    const meal = await pick(deps, suggestions.id, "i0", "2030-01-06");
     expect(meal.source).toBe("ai");
     expect(meal.mealieSlug).toBe("chicken-traybake");
-    expect(mealie.created[0]!.totalTime).toBe("PT40M");
+    // The writer is told what the household never eats.
+    expect(ai.calls.find((call) => call.name === "recipe")!.user).toContain("Never use: coriander");
+    // Picked for a day: that day's dinner on Mealie's planner.
+    expect(meal.plannedFor).toBe("2030-01-06");
+    expect([...mealie.plan.values()]).toEqual([{ slug: "chicken-traybake", date: "2030-01-06" }]);
     expect(lines(buildList(db)).map((line) => [line.name, line.mealTitle])).toEqual([
       ["red onions", "Chicken traybake"],
     ]);
+  });
+
+  test("Mealie's planner follows a meal when it moves, is removed, or is cooked on another day", async () => {
+    const mealie = fakeMealie();
+    const { db, deps } = setup({}, mealie);
+    const app = createApp({ ...deps, matcher: new Matcher(db, deps.ai) });
+    const soup = addMeal(db, { title: "Soup", source: "ai", mealieSlug: "soup", uses: [], mightNeed: [], ...planned }, []);
+    const stew = addMeal(db, { title: "Stew", source: "ai", mealieSlug: "stew", uses: [], mightNeed: [], ...planned }, []);
+    const move = (id: number, plannedFor: string) =>
+      app.request(`/api/meals/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ plannedFor }),
+        headers: { "Content-Type": "application/json" },
+      });
+    const plan = () => [...mealie.plan.values()].sort((a, b) => a.slug.localeCompare(b.slug));
+
+    await move(soup.id, "2030-01-02");
+    await move(soup.id, "2030-01-03");
+    await move(stew.id, "2030-01-04");
+    expect(plan()).toEqual([
+      { slug: "soup", date: "2030-01-03" },
+      { slug: "stew", date: "2030-01-04" },
+    ]);
+
+    expect((await app.request(`/api/meals/${stew.id}`, { method: "DELETE" })).status).toBe(200);
+    expect(plan()).toEqual([{ slug: "soup", date: "2030-01-03" }]);
+
+    // Cooked today rather than on the 3rd: made in Mealie, and the planner says when.
+    await applyCook(deps, soup.id, []);
+    expect(mealie.made).toEqual(["soup"]);
+    expect(plan()).toEqual([{ slug: "soup", date: today(deps.config.timeZone) }]);
   });
 });

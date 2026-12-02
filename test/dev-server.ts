@@ -141,6 +141,7 @@ const ai = fakeAi({
       cookMinutes: 20,
       ingredients: ["200g basmati rice", "1 tin chickpeas", "100g spinach"],
       steps: ["Cook the rice with the chickpeas.", "Stir in the spinach."],
+      notes: [],
     },
   }),
   cooked_levels: () => ({

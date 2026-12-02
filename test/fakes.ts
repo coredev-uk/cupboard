@@ -2,7 +2,7 @@
 // test/dev-server.ts runs the real app on them for working on the web app without credentials.
 import type { z } from "zod";
 import type { Ai, AskOptions, AskResult, Citation } from "../server/ai/openrouter.ts";
-import type { Mealie, RecipeSummary, SchemaRecipe } from "../server/mealie.ts";
+import type { Mealie, RecipeSummary, WrittenRecipe } from "../server/mealie.ts";
 
 export type Handler = (options: AskOptions<z.ZodType>) => { value: unknown; citations?: Citation[] };
 
@@ -36,14 +36,20 @@ export function fakeAi(
 }
 
 export function fakeMealie(recipes: RecipeSummary[] = []): Mealie & {
-  created: SchemaRecipe[];
+  created: WrittenRecipe[];
   imported: string[];
   failImport: boolean;
+  /** The meal planner: plan entry id → recipe slug and day. */
+  plan: Map<string, { slug: string; date: string }>;
+  made: string[];
 } {
+  let nextPlanId = 1;
   const fake = {
-    created: [] as SchemaRecipe[],
+    created: [] as WrittenRecipe[],
     imported: [] as string[],
     failImport: false,
+    plan: new Map<string, { slug: string; date: string }>(),
+    made: [] as string[],
     async listRecipes() {
       return recipes;
     },
@@ -57,11 +63,21 @@ export function fakeMealie(recipes: RecipeSummary[] = []): Mealie & {
       fake.imported.push(url);
       return `imported-${fake.imported.length}`;
     },
-    async createRecipe(recipe: SchemaRecipe) {
+    async createRecipe(recipe: WrittenRecipe) {
       fake.created.push(recipe);
       return recipe.name.toLowerCase().replace(/\W+/g, "-");
     },
-    async markMade() {},
+    async planMeal(slug: string, date: string) {
+      const id = String(nextPlanId++);
+      fake.plan.set(id, { slug, date });
+      return id;
+    },
+    async unplanMeal(planId: string) {
+      fake.plan.delete(planId);
+    },
+    async markMade(slug: string) {
+      fake.made.push(slug);
+    },
     async recipeUrl(slug: string) {
       return `https://mealie.example/g/home/r/${slug}`;
     },
