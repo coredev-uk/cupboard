@@ -65,6 +65,9 @@ Rules:
 - Merge, never duplicate: when the user mentions something already on the list, return an "update"
   with that item's itemId (same food, even if worded differently: "chicken thighs" and "the
   chicken" when there is one chicken item). "add" is only for food not on the list (itemId null).
+- An itemId only ever goes to the same food. A different food that shares a word is an "add":
+  "tomato puree" is not "cherry tomatoes", "chicken stock" is not "chicken thighs". On an
+  update, keep the item's name exactly as listed unless the user says to rename it.
 - "out of milk" is an update to gone, not a removal. "remove" (with itemId) is only for when the user
   says to stop tracking something or it was a mistake.
 - Keep names short and generic, lower case except proper nouns: "chickpeas", "basmati rice",
