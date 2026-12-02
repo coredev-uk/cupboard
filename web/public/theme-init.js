@@ -4,7 +4,7 @@
     var choice = localStorage.getItem("cupboard-theme");
     if (choice !== "light" && choice !== "dark") return;
     document.documentElement.dataset.theme = choice;
-    var colour = choice === "dark" ? "#151920" : "#f1ede1";
+    var colour = choice === "dark" ? "#0a0a0a" : "#dedad3";
     var metas = document.querySelectorAll('meta[name="theme-color"]');
     for (var i = 0; i < metas.length; i++) {
       metas[i].setAttribute("content", colour);

@@ -14,7 +14,7 @@ Svelte 5 + Vite single-page app with Tailwind 4, served by a Bun + Hono JSON API
 
 ## Users
 
-One household, one person at a time, in their own kitchen, usually on an iPhone (Safari, installed to the home screen) with one hand free. They dictate with a dictation keyboard, put shopping away, decide what to cook, or tick off the shopping order on the sofa. [inferred: design assumes a single user at a time.]
+One household, one person at a time, at a computer's browser or on an iPhone or iPad (Safari, installed to the home screen), often in the kitchen with one hand free. They dictate with a dictation keyboard, put shopping away, decide what to cook, or work through the shopping order at the shop's website. [inferred: design assumes a single user at a time.]
 
 ## Product Purpose
 

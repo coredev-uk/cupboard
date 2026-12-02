@@ -1,0 +1,54 @@
+/* Two-pane layout for Confirm and Cooked. Owned by screens/ConfirmBody.svelte and screens/CookedCheck.svelte; uses the tokens and components in app.css. */
+@layer components {
+  /* Narrow: one column, in reading order. */
+  .split {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  /* What is being changed is the page's main business, so it can size its rows by its own width. */
+  .split > .a-changes {
+    container-type: inline-size;
+    min-width: 0;
+  }
+
+  /* Wide: what was said, and the way to correct it, beside the changes; the bar spans the foot. */
+  @container main (min-width: 52rem) {
+    .split {
+      display: grid;
+      grid-template-columns: 21rem minmax(0, 1fr);
+      grid-template-rows: auto auto auto 1fr auto;
+      grid-template-areas:
+        "heard changes"
+        "unclear changes"
+        "correct changes"
+        ". changes"
+        "bar bar";
+      column-gap: 2rem;
+      row-gap: 0;
+    }
+    .split > .a-unclear,
+    .split > .a-correct {
+      margin-top: 1.25rem;
+    }
+    .split > .a-bar {
+      margin-top: 1.5rem;
+    }
+    .split > .a-heard {
+      grid-area: heard;
+    }
+    .split > .a-unclear {
+      grid-area: unclear;
+    }
+    .split > .a-changes {
+      grid-area: changes;
+    }
+    .split > .a-correct {
+      grid-area: correct;
+    }
+    .split > .a-bar {
+      grid-area: bar;
+    }
+  }
+}

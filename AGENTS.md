@@ -15,7 +15,7 @@ Cupboard is a household pantry app: a Bun + Hono JSON API with SQLite (`server/`
 - Every AI call goes through `server/ai/openrouter.ts` with a Zod schema (strict JSON Schema on the wire, Zod on the way back). A web-search answer is only trusted for URLs the search actually returned (its citations).
 - Schema changes are new entries appended to `MIGRATIONS` in `server/db.ts`; never edit an applied one.
 - A shop is a module in `server/shops/` implementing `Shop` (`types.ts`) and listed in `SHOPS` (`index.ts`); no other server or web code names a shop (the web app shows `ShoppingList.shop`). Products are remembered per shop and item. A shop whose site can't be read directly reuses `webLookup` (`web-lookup.ts`).
-- The web app must work on iPhone and iPad Safari (home-screen apps): check both widths after UI changes.
+- The web app is designed for a computer's browser first and must also work on iPhone and iPad Safari (home-screen apps): check desktop, iPad and phone widths after UI changes.
 - The web app follows `PRODUCT.md` and `DESIGN.md`; use the impeccable skill for UI work.
 - British English in code, copy and docs.
 

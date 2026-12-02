@@ -19,7 +19,7 @@ A self-hosted pantry app that knows what's in the kitchen, suggests dinners from
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.webp">
-  <img src="assets/hero-light.webp" alt="Three Cupboard screens on a phone, on warm paper: Stock with amber use-by stickers and Plenty, Low and Gone controls, Cook with three meal ideas from stock, and the shopping list with Tesco prices and an estimated total of £8.96.">
+  <img src="assets/hero-light.webp" alt="Cupboard's Stock screen in a browser, on warm stone: a sidebar, the Tell Cupboard box, stock grouped by fridge, freezer and cupboard with use-by date chips and Plenty, Low and Gone controls, and side panels for what to use soon and what is on the shopping list.">
 </picture>
 
 ## Features
@@ -45,7 +45,7 @@ Shops are integrations (`server/shops/`): each recognises its own product links,
 
 ## Running it
 
-One process, a Hono API on Bun with a SQLite database, serves the web app, which installs to a phone's home screen. Cupboard has no login of its own: put it behind an authenticating proxy.
+One process, a Hono API on Bun with a SQLite database, serves the web app, which works in a computer's browser and installs to a phone's or tablet's home screen. Cupboard has no login of its own: put it behind an authenticating proxy.
 
 <details>
 <summary>Image and environment</summary>

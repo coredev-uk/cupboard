@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ShoppingList } from "@shared/api";
+  import type { ListLine as Line, ShoppingList } from "@shared/api";
   import Button from "../components/Button.svelte";
   import ErrorNote from "../components/ErrorNote.svelte";
   import Icon from "../components/Icon.svelte";
@@ -7,7 +7,7 @@
   import Loading from "../components/Loading.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import { api, errorMessage } from "../lib/api";
-  import { categoryLabel, pounds } from "../lib/format";
+  import { pounds } from "../lib/format";
   import { showNotice } from "../lib/store.svelte";
 
   let list = $state<ShoppingList | null>(null);
@@ -36,6 +36,61 @@
   let finding = $state(false);
   let buying = $state(false);
 
+  // The last product link opened, so coming back from the shop can ask whether it went in the basket.
+  // Kept in session storage too: iOS may reload the page while the shop is in front.
+  const VISIT = "cupboard-visit";
+  const VISIT_WINDOW = 30 * 60 * 1000;
+  const stored = readVisit();
+  let visit = $state<{ key: string; at: number } | null>(stored);
+  // True once the page has been away since the link was opened (or was reloaded with a visit stored).
+  let away = stored !== null;
+  let returned = $state(stored !== null);
+
+  function readVisit(): { key: string; at: number } | null {
+    try {
+      const stored: unknown = JSON.parse(sessionStorage.getItem(VISIT) ?? "null");
+      if (stored && typeof stored === "object" && "key" in stored && "at" in stored) {
+        const { key, at } = stored;
+        if (typeof key === "string" && typeof at === "number" && Date.now() - at <= VISIT_WINDOW) return { key, at };
+      }
+    } catch {
+      // No session storage: the prompt then only works until the page reloads.
+    }
+    return null;
+  }
+
+  function noteVisit(key: string) {
+    visit = { key, at: Date.now() };
+    away = false;
+    returned = false;
+    try {
+      sessionStorage.setItem(VISIT, JSON.stringify(visit));
+    } catch {
+      // Memory only.
+    }
+  }
+
+  function clearVisit() {
+    visit = null;
+    away = false;
+    returned = false;
+    try {
+      sessionStorage.removeItem(VISIT);
+    } catch {
+      // Memory only.
+    }
+  }
+
+  function leave() {
+    if (visit) away = true;
+  }
+
+  function back() {
+    if (!visit || !away || document.visibilityState === "hidden") return;
+    if (Date.now() - visit.at > VISIT_WINDOW) clearVisit();
+    else returned = true;
+  }
+
   async function load() {
     loadError = "";
     try {
@@ -55,6 +110,30 @@
   const lines = $derived(list ? list.groups.flatMap((group) => group.lines) : []);
   const pending = $derived(lines.some((line) => line.match === "pending"));
   const unmatched = $derived(lines.filter((line) => line.match === "none" || line.match === "not-found").length);
+
+  const tickedSet = $derived(new Set(ticked));
+  const inBasket = $derived(lines.filter((line) => tickedSet.has(line.key)));
+  const lacksProduct = (line: Line) => line.match === "none" || line.match === "not-found";
+  // Lines with no product need you first; the rest stay in category order.
+  const toAdd = $derived.by(() => {
+    const left = lines.filter((line) => !tickedSet.has(line.key));
+    return [...left.filter(lacksProduct), ...left.filter((line) => !lacksProduct(line))];
+  });
+
+  const lineTotal = (line: Line) => (line.product?.price != null ? line.product.price * line.quantity : null);
+  const sum = (items: Line[]) => items.reduce((all, line) => all + (lineTotal(line) ?? 0), 0);
+  const basketTotal = $derived(sum(inBasket));
+  const leftTotal = $derived(sum(toAdd));
+  const leftPriced = $derived(toAdd.some((line) => lineTotal(line) !== null));
+
+  // A line only gets the prompt while it is still untouched and the visit is recent.
+  const promptKey = $derived(
+    returned && visit && lines.some((line) => line.key === visit!.key && !tickedSet.has(line.key)) ? visit.key : null,
+  );
+
+  const findLabel = $derived(
+    unmatched === 0 ? "Find products" : unmatched === 1 ? "Find a product for 1 line" : `Find products for ${unmatched} lines`,
+  );
 
   // Lookups run in the background on the server; keep asking until none are pending.
   $effect(() => {
@@ -122,15 +201,26 @@
 
   function tick(key: string, on: boolean) {
     ticked = on ? [...ticked, key] : ticked.filter((k) => k !== key);
+    if (on && visit?.key === key) clearVisit();
   }
 </script>
 
-<div class="page [--page-max:72rem]">
-  <PageHeader title="List" lead={list ? `What to buy at ${list.shop.name}. Prices are estimates.` : "What to buy. Prices are estimates."}>
+<svelte:window onblur={leave} onfocus={back} />
+<svelte:document onvisibilitychange={() => (document.visibilityState === "hidden" ? leave() : back())} />
+
+<div class="page [--page-max:82rem]">
+  <PageHeader title="List" lead={list ? `For ${list.shop.name}. Prices are estimates.` : "Prices are estimates."}>
     {#snippet actions()}
       {#if list && lines.length > 0}
-        <Button busy={finding} disabled={unmatched === 0 || pending} onclick={findAll}>
-          <Icon name="search" size={18} /> Find products
+        <Button
+          busy={finding}
+          disabled={unmatched === 0 || pending}
+          aria-label={findLabel}
+          class="@max-[38.75rem]/main:w-11 @max-[38.75rem]/main:px-0"
+          onclick={findAll}
+        >
+          <Icon name="search" size={18} />
+          <span class="@max-[38.75rem]/main:hidden">{findLabel}</span>
         </Button>
       {/if}
     {/snippet}
@@ -153,35 +243,91 @@
       </p>
     </section>
   {:else}
-    <div class="list-split">
-      <div class="min-w-0">
-        {#each list.groups as group (group.category)}
-          <section class="mb-6" aria-labelledby="cat-{group.category}">
-            <h2 id="cat-{group.category}" class="t-section mb-2 flex items-baseline justify-between gap-2">
-              <span>{categoryLabel(group.category)}</span>
-              <span class="t-label">{group.lines.some((line) => line.product?.price != null) ? pounds(group.subtotal) : "No prices yet"}</span>
-            </h2>
-            <ul class="plate rows m-0 list-none overflow-hidden p-0">
-              {#each group.lines as line (line.key)}
-                <ListLine {line} shop={list.shop.name} ticked={ticked.includes(line.key)} ontick={(on) => tick(line.key, on)} onlist={take} />
-              {/each}
-            </ul>
-          </section>
-        {/each}
-      </div>
-
-      <div class="list-total">
-        <div class="min-w-0">
-          <p class="t-label">Estimated total</p>
-          <p class="text-[1.5rem] leading-none font-bold">{pounds(list.total)}</p>
+    <section class="plate list-progress" aria-label="Progress">
+      <p>
+        <b class="t-figure block @max-[38.75rem]/main:text-[1.75rem]">{inBasket.length}<span class="font-sans text-[0.5em] tracking-normal text-ink2">{" of "}</span>{lines.length}</b>
+        <span class="t-meta">in the basket</span>
+      </p>
+      <div class="list-bar" style:--done={lines.length ? inBasket.length / lines.length : 0} aria-hidden="true"><i></i></div>
+      <p class="list-amount">
+        <b>{pounds(basketTotal)} of {pounds(list.total)}</b>
+        <span class="t-meta">
           {#if list.unpriced > 0}
-            <p class="t-meta mt-1">{list.unpriced} without a price</p>
+            {list.unpriced} {list.unpriced === 1 ? "line has" : "lines have"} no price
+          {:else}
+            Estimated
+          {/if}
+        </span>
+      </p>
+    </section>
+
+    <div class="list-lanes">
+      <section aria-labelledby="list-to-add">
+        <h2 id="list-to-add" class="t-section mb-2.5 flex items-baseline justify-between gap-3">
+          <span>To add</span>
+          <span class="t-count">{toAdd.length} left{leftPriced ? ` · ${pounds(leftTotal)}` : ""}</span>
+        </h2>
+        {#if toAdd.length === 0}
+          <p class="plate t-meta p-5 text-center">Everything is in the basket.</p>
+        {:else}
+          <ul class="plate rows m-0 list-none overflow-hidden p-0">
+            {#each toAdd as line (line.key)}
+              <ListLine
+                {line}
+                shop={list.shop.name}
+                ticked={false}
+                ontick={(on) => tick(line.key, on)}
+                onlist={take}
+                prompt={promptKey === line.key}
+                onvisit={() => noteVisit(line.key)}
+                ondismiss={clearVisit}
+                onconfirm={() => tick(line.key, true)}
+              />
+            {/each}
+          </ul>
+        {/if}
+      </section>
+
+      <section class="plate list-basket" aria-label="In the basket">
+        <div class="list-basket-head">
+          <h2 class="t-section">In the basket</h2>
+          {#if inBasket.length > 0}
+            <span class="t-count">{inBasket.length} · {pounds(basketTotal)}</span>
           {/if}
         </div>
-        <Button variant="primary" busy={buying} disabled={ticked.length === 0} onclick={bought}>
-          {ticked.length === 0 ? "Tick what you've bought" : `Mark ${ticked.length} as bought`}
-        </Button>
-      </div>
+        {#if inBasket.length === 0}
+          <p class="t-meta px-4 py-5">Nothing yet. Tick a line when it is in your basket.</p>
+        {:else}
+          <ul class="m-0 list-none p-0">
+            {#each inBasket as line (line.key)}
+              {@const total = lineTotal(line)}
+              <li>
+                <label class="grid size-11 place-items-center">
+                  <input type="checkbox" class="check" checked onchange={() => tick(line.key, false)} aria-label="Bought {line.name}" />
+                </label>
+                <div class="min-w-0">
+                  <p class="text-ink2 font-bold">{line.name}</p>
+                  {#if line.product}<p class="t-meta truncate">{line.product.title}</p>{/if}
+                </div>
+                <span class="text-ink2">{#if total !== null}{pounds(total)}{:else}<span class="t-meta">No price</span>{/if}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <div class="list-basket-foot">
+          <Button
+            variant={inBasket.length > 0 && !promptKey ? "primary" : "secondary"}
+            block
+            class="min-h-12"
+            busy={buying}
+            disabled={inBasket.length === 0}
+            onclick={bought}
+          >
+            {inBasket.length === 0 ? "Tick what is in the basket" : `Mark ${inBasket.length} as bought`}
+          </Button>
+          <p class="t-meta text-balance">Low and gone go back to plenty. Meal ingredients are done.</p>
+        </div>
+      </section>
     </div>
   {/if}
 </div>

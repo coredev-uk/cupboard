@@ -55,9 +55,9 @@
   }
 </script>
 
-<div class="mt-3 grid gap-2">
+<div class="receipt">
   <input bind:this={input} type="file" accept="image/*" class="sr-only" tabindex="-1" aria-hidden="true" onchange={read} />
-  <Button variant="secondary" block {busy} onclick={() => input.click()}>
+  <Button variant="quiet" {busy} onclick={() => input.click()}>
     <Icon name="receipt" size={20} />
     {busy ? "Reading the receipt…" : "Add from a receipt"}
   </Button>

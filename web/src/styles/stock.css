@@ -1,0 +1,332 @@
+/* Stock screen: the Tell Cupboard composer, stock by location and the side panels.
+   Owned by screens/Stock.svelte, VoiceBox and ReceiptButton. Breakpoints are on the `main`
+   container: 66.25rem (1060px) drops the side column, 47.5rem (760px) is the phone layout. */
+@layer components {
+  /* ── Tell Cupboard: a composer, the field and its two buttons on one line ──── */
+  .tell {
+    padding: 1rem 1rem 1rem 1.25rem;
+  }
+
+  .tell .tell-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "label label label"
+      "field mic go";
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .tell .tell-grid.tell-nomic {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "label label"
+      "field go";
+  }
+
+  .tell .tell-label {
+    grid-area: label;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.75rem;
+  }
+
+  .tell .tell-name {
+    font-size: 1.125rem;
+    line-height: 1.25;
+    font-weight: 560;
+    letter-spacing: -0.012em;
+  }
+
+  .tell .tell-sub {
+    font-size: 0.875rem;
+    color: var(--c-ink2);
+  }
+
+  /* A single line until it needs more; the script sets the height from the text. */
+  .tell .tell-field {
+    grid-area: field;
+    min-height: 3rem;
+    max-height: 10rem;
+    padding-block: 0.8125rem;
+    overflow-y: auto;
+  }
+
+  .tell .tell-field::placeholder {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tell .tell-mic {
+    grid-area: mic;
+    width: 3rem;
+    height: 3rem;
+  }
+
+  .tell .tell-go {
+    grid-area: go;
+    min-height: 3rem;
+    padding-inline: 1.375rem;
+  }
+
+  .tell .tell-status {
+    display: grid;
+  }
+
+  .tell .tell-status > p,
+  .tell .tell-status > div[role="status"],
+  .tell .tell-status .note-error {
+    margin-top: 0.75rem;
+  }
+
+  /* "Add from a receipt": there when you want it, quiet when you don't. */
+  .receipt {
+    display: grid;
+    justify-items: start;
+    gap: 0.5rem;
+    margin: 0.5rem 0 1.75rem;
+  }
+
+  .receipt > [role] {
+    justify-self: stretch;
+  }
+
+  .receipt .btn-quiet {
+    padding-inline: 0.75rem;
+    margin-left: -0.25rem;
+  }
+
+  .receipt .note-error {
+    margin-top: 0.25rem;
+  }
+
+  @container main (max-width: 47.5rem) {
+    .tell {
+      padding: 1rem;
+    }
+
+    .tell .tell-grid {
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas:
+        "label label"
+        "field field"
+        "mic go";
+    }
+
+    .tell .tell-grid.tell-nomic {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        "label"
+        "field"
+        "go";
+    }
+
+    .tell .tell-label {
+      display: grid;
+    }
+  }
+
+  /* ── The two columns: stock, and a side of what to do next ────────────────── */
+  .stock-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .stock-side {
+    order: -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .stock-side:has(> :only-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel {
+    padding: 1.25rem;
+  }
+
+  @container main (min-width: 66.25rem) {
+    .stock-grid.has-side {
+      grid-template-columns: minmax(0, 1fr) 21rem;
+      gap: 2rem;
+    }
+
+    .stock-side {
+      order: 0;
+      grid-template-columns: minmax(0, 1fr);
+      position: sticky;
+      top: 1.5rem;
+      max-height: calc(100dvh - 3rem);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+  }
+
+  @container main (max-width: 47.5rem) {
+    .stock-side {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .stock-list {
+      display: none;
+    }
+  }
+
+  .stock-search {
+    max-width: 22rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .stock-grid .tabs {
+    margin-bottom: 0.25rem;
+  }
+
+  .stock-loc {
+    margin-top: 1.75rem;
+  }
+
+  /* ── Use soon ───────────────────────────────────────────────────────────────── */
+  .soon-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 3rem;
+  }
+
+  .soon-row + .soon-row {
+    border-top: 1px solid var(--c-rule-soft);
+  }
+
+  .soon-name {
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-weight: 540;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .soon-name:hover {
+      color: var(--c-accent-ink);
+    }
+  }
+
+  /* ── On the list ────────────────────────────────────────────────────────────── */
+  .stock-list .t-figure {
+    margin-bottom: 0.5rem;
+  }
+
+  /* ── A stock row: name, date, level, edit ───────────────────────────────────── */
+  .srow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 10.75rem 14rem 2.75rem;
+    align-items: center;
+    gap: 1rem;
+    min-height: 4rem;
+    padding: 0.5rem 0.5rem 0.5rem 1.25rem;
+    transition: background-color 150ms var(--ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .srow:hover {
+      background: var(--c-hover);
+    }
+  }
+
+  .srow .srow-name {
+    justify-self: start;
+    max-width: 100%;
+    min-height: 2.75rem;
+    margin: -0.25rem;
+    padding: 0.25rem;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    text-align: left;
+  }
+
+  .srow .srow-name:active {
+    background: var(--c-inset);
+  }
+
+  .srow .srow-title {
+    display: block;
+    font-size: 1.0625rem;
+    line-height: 1.25;
+    font-weight: 560;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+
+  .srow .srow-title[data-gone] {
+    color: var(--c-ink2);
+  }
+
+  .srow .srow-date {
+    justify-self: start;
+  }
+
+  .srow .srow-level .seg {
+    width: 14rem;
+  }
+
+  .srow .srow-edit {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--c-muted);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .srow .srow-edit:hover {
+      background: var(--c-inset);
+      color: var(--c-ink);
+    }
+  }
+
+  /* Phone and narrow windows: name and date on one line, the level control across the next. */
+  @container main (max-width: 47.5rem) {
+    .srow {
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: 0.625rem;
+      padding: 0.875rem 1rem;
+    }
+
+    .srow .srow-date {
+      grid-column: 2;
+      grid-row: 1;
+      justify-self: end;
+    }
+
+    .srow .srow-level {
+      grid-column: 1 / -1;
+    }
+
+    .srow .srow-level .seg {
+      width: 100%;
+    }
+
+    .srow .srow-edit {
+      display: none;
+    }
+
+    .stock-grid .tabs > button {
+      padding-inline: 0.875rem;
+    }
+  }
+}

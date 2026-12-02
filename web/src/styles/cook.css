@@ -1,0 +1,309 @@
+/* Cook screen layout. Owned by screens/Cook.svelte and components/Waiting.svelte; uses the tokens and components in app.css. */
+@layer components {
+  /* The ask card: a label, the hint and the one primary action, then quick-fill chips. */
+  .ask {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    padding: 1.125rem 1.125rem 1rem 1.25rem;
+    margin-bottom: 2rem;
+  }
+
+  .ask-label {
+    grid-column: 1 / -1;
+    font-size: 1.125rem;
+    font-weight: 560;
+    letter-spacing: -0.012em;
+  }
+
+  .ask-error,
+  .hint-chips {
+    grid-column: 1 / -1;
+  }
+
+  .hint-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .hint-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.25rem;
+    padding: 0 0.875rem;
+    border: 1px solid var(--c-rule);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--c-ink2);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 520;
+    cursor: pointer;
+    transition:
+      background-color 150ms var(--ease),
+      color 150ms var(--ease),
+      border-color 150ms var(--ease);
+  }
+
+  .hint-chip:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .hint-chip:not(:disabled):hover {
+      border-color: var(--c-edge);
+      color: var(--c-ink);
+    }
+  }
+
+  @media (pointer: coarse) {
+    .hint-chip {
+      min-height: 2.75rem;
+    }
+  }
+
+  /* Planned meals first, across the page; the three ideas under them. */
+  .cook-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.25rem;
+    align-items: start;
+  }
+
+  .cook-sec {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+  }
+
+  /* An idea card: source, title, what it uses, then plan it. Three equal cards, none ranked. */
+  .ideas {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    align-items: stretch;
+  }
+
+  .idea {
+    display: flex;
+    flex-direction: column;
+    padding: 1.25rem 1.25rem 1.125rem;
+  }
+
+  .idea-title {
+    margin-top: 0.5rem;
+    font-size: 1.375rem;
+    line-height: 1.15;
+    font-weight: 520;
+    letter-spacing: -0.025em;
+  }
+
+  .idea-time {
+    margin-top: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--c-ink2);
+  }
+
+  .idea-summary {
+    margin-top: 0.625rem;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    color: var(--c-ink2);
+  }
+
+  .uses {
+    margin: 1rem 0 0;
+    padding: 0.25rem 0.875rem;
+    list-style: none;
+    border-radius: 12px;
+    background: var(--c-field);
+    border: 1px solid var(--c-rule-soft);
+  }
+
+  .uses li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0.125rem 0;
+    font-size: 0.9375rem;
+  }
+
+  .uses li + li {
+    border-top: 1px solid var(--c-rule-soft);
+  }
+
+  .idea-need {
+    margin-top: 0.875rem;
+  }
+
+  .idea-need:empty {
+    display: none;
+  }
+
+  .idea-foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    margin-top: auto;
+    padding-top: 1.125rem;
+  }
+
+  .idea-link {
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding-left: 0;
+  }
+
+  .idea-status {
+    margin-top: 0.5rem;
+  }
+
+  /* Planned meals: a day block, then the meal and its actions. */
+  .planned {
+    padding: 1.25rem;
+  }
+
+  .planned-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    column-gap: 2rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .planned-list > li {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    gap: 0.875rem;
+    padding: 1rem 0;
+    border-top: 1px solid var(--c-rule-soft);
+  }
+
+  .day {
+    align-self: start;
+    padding: 0.5rem 0 0.4rem;
+    border-radius: 12px;
+    background: var(--c-inset);
+    text-align: center;
+    line-height: 1;
+  }
+
+  .day i {
+    display: block;
+    font-style: normal;
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--c-ink2);
+  }
+
+  .day b {
+    display: block;
+    margin-top: 0.25rem;
+    font-family: var(--font-mono);
+    font-size: 1.25rem;
+    font-weight: 500;
+    letter-spacing: -0.04em;
+  }
+
+  /* Today is "here". */
+  .day.today {
+    background: var(--c-accent);
+    color: var(--c-accent-on);
+  }
+
+  .day.today i {
+    color: var(--c-accent-on);
+  }
+
+  .pm-title {
+    font-size: 1.0625rem;
+    font-weight: 560;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+  }
+
+  .pm-move {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    margin-top: 0.75rem;
+  }
+
+  .pm-actions,
+  .pm-confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.625rem;
+  }
+
+  @container main (max-width: 66.25rem) {
+    .ideas {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .idea {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto auto 1fr;
+      column-gap: 1.5rem;
+      align-content: start;
+    }
+
+    .idea > .idea-hd,
+    .idea > .idea-need,
+    .idea > .idea-foot,
+    .idea > .idea-status {
+      grid-column: 1;
+    }
+
+    .idea > .uses {
+      grid-column: 2;
+      grid-row: 1 / 4;
+      margin-top: 0;
+      align-self: start;
+    }
+
+    .idea-foot {
+      margin-top: 0;
+    }
+  }
+
+  @container main (max-width: 38.75rem) {
+    .ask {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .planned-list {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .idea {
+      display: flex;
+    }
+
+    .idea > .uses {
+      margin-top: 1rem;
+    }
+
+    .idea-foot {
+      margin-top: auto;
+      padding-top: 1.125rem;
+    }
+  }
+}

@@ -1,154 +1,159 @@
 ---
 name: Cupboard
-description: A kitchen stock app set in the Meridian palette: night-slate by night, warm paper by day, one gilt accent, state colours that only report.
+description: A quiet kitchen instrument: warm white panels on putty stone by day, a near-black counter by night, one teal for "here" and the action to press, and every figure set in mono.
 colors:
-  ground: "#151920"
-  plate: "#222830"
-  inset: "#191d24"
-  hover: "#2d333e"
-  rule: "#363d49"
-  selection: "#47505e"
-  text: "#ece5d3"
-  text2: "#a9a493"
-  muted: "#6d717a"
-  edge: "#6a717d"
-  gilt: "#c9a24f"
-  gilt-hover: "#d8b468"
-  link: "#8fb0d3"
-  ok: "#6fb39a"
-  ok-ink: "#8cc7b0"
-  caution: "#e0954f"
-  alert: "#e06c5a"
-  alert-ink: "#ea8676"
-  paper: "#f1ede1"
-  paper-plate: "#fbf9f2"
-  paper-inset: "#e6e1d2"
-  paper-hover: "#f6f3ea"
-  paper-rule: "#d0cab8"
-  paper-selection: "#ddd6c2"
-  paper-text: "#1b2029"
-  paper-text2: "#555146"
-  paper-muted: "#857f6f"
-  paper-edge: "#86806e"
-  gilt-ink: "#7a5a0e"
-  paper-link: "#2c5c8c"
-  paper-ok-ink: "#2a6a54"
-  paper-caution-ink: "#8a4a0a"
-  paper-alert: "#c03a28"
-  paper-alert-ink: "#a8301f"
+  ground: "#dedad3"
+  plate: "#f4f2ee"
+  field: "#fbfaf8"
+  inset: "#e6e2db"
+  hover: "#ebe8e2"
+  rule: "#c9c3b9"
+  rule-soft: "#e0dcd5"
+  selection: "#c4dce2"
+  edge: "#8f897f"
+  ink: "#0a0a0a"
+  ink2: "#55514c"
+  muted: "#77726b"
+  accent: "#256f82"
+  accent-hover: "#1d5b6b"
+  accent-ink: "#1f6070"
+  accent-tint: "#d3e5ea"
+  low: "#e39a46"
+  low-ink: "#874608"
+  low-tint: "#f2dfc6"
+  gone: "#c4321f"
+  gone-ink: "#a62b1b"
+  gone-tint: "#f3d6cf"
+  night-ground: "#0a0a0a"
+  night-plate: "#151515"
+  night-field: "#101010"
+  night-inset: "#1e1e1d"
+  night-hover: "#222220"
+  night-rule: "#33322f"
+  night-rule-soft: "#232321"
+  night-selection: "#1f3a42"
+  night-ink: "#dedad3"
+  night-ink2: "#a19c94"
+  night-muted: "#84827e"
+  night-accent-hover: "#2d8299"
+  night-accent-ink: "#7fc2d2"
+  night-accent-tint: "#132a30"
+  night-low-ink: "#eba965"
+  night-low-tint: "#2c2117"
+  night-gone: "#b8392a"
+  night-gone-ink: "#f08b7d"
+  night-gone-tint: "#2f1814"
 typography:
   title:
-    fontFamily: "Atkinson Hyperlegible Next Variable, system-ui, sans-serif"
-    fontSize: "1.75rem"
-    fontWeight: 650
-    lineHeight: 1.1
-    letterSpacing: "-0.015em"
-    fontFeature: "\"tnum\" 1"
+    fontFamily: "Host Grotesk Variable, system-ui, sans-serif"
+    fontSize: "2.5rem"
+    fontWeight: 500
+    letterSpacing: "-0.035em"
+    lineHeight: 1.05
   section:
-    fontFamily: "Atkinson Hyperlegible Next Variable, system-ui, sans-serif"
-    fontSize: "1.0625rem"
-    fontWeight: 650
-    lineHeight: 1.2
+    fontFamily: "Host Grotesk Variable, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 560
+    letterSpacing: "-0.012em"
+    lineHeight: 1.25
   body:
-    fontFamily: "Atkinson Hyperlegible Next Variable, system-ui, sans-serif"
+    fontFamily: "Host Grotesk Variable, system-ui, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.45
-    fontFeature: "\"tnum\" 1"
-  small:
-    fontFamily: "Atkinson Hyperlegible Next Variable, system-ui, sans-serif"
-    fontSize: "0.9375rem"
-    fontWeight: 400
-    lineHeight: 1.4
   meta:
-    fontFamily: "Atkinson Hyperlegible Next Variable, system-ui, sans-serif"
+    fontFamily: "Host Grotesk Variable, system-ui, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
-    lineHeight: 1.35
+    lineHeight: 1.4
   label:
-    fontFamily: "Atkinson Hyperlegible Next Variable, system-ui, sans-serif"
+    fontFamily: "Host Grotesk Variable, system-ui, sans-serif"
     fontSize: "0.8125rem"
-    fontWeight: 700
-    lineHeight: 1.25
-  micro:
-    fontFamily: "Atkinson Hyperlegible Next Variable, system-ui, sans-serif"
+    fontWeight: 540
+    lineHeight: 1.3
+  figure:
+    fontFamily: "JetBrains Mono Variable, ui-monospace, monospace"
+    fontSize: "2.25rem"
+    fontWeight: 450
+    letterSpacing: "-0.04em"
+    lineHeight: 1
+  count:
+    fontFamily: "JetBrains Mono Variable, ui-monospace, monospace"
+    fontSize: "0.75rem"
+    fontWeight: 500
+  caps:
+    fontFamily: "JetBrains Mono Variable, ui-monospace, monospace"
     fontSize: "0.6875rem"
-    fontWeight: 700
-    letterSpacing: "0.05em"
+    fontWeight: 500
+    letterSpacing: "0.06em"
 rounded:
-  plate: "12px"
-  control: "8px"
-  segment: "7px"
-  tag: "6px"
-  sticker: "5px"
-  track: "10px"
-  sheet: "16px"
+  plate: "16px"
+  dialog: "20px"
+  field: "12px"
+  note: "12px"
+  check: "7px"
+  pill: "999px"
 spacing:
   tap: "44px"
-  page-x: "16px"
-  max: "40rem"
-  tab-bar: "60px"
-  rail: "5.75rem"
-  rail-wide: "14rem"
-  split-side: "22rem"
-  list-panel: "19rem"
+  page-x-phone: "16px"
+  page-x-ipad: "28px"
+  page-x-desktop: "40px"
+  tab-bar: "64px"
+  rail: "6rem"
+  rail-wide: "15rem"
+  side-panel: "21rem"
+  basket-lane: "23rem"
 components:
   button-primary:
-    backgroundColor: "{colors.gilt}"
-    textColor: "{colors.ground}"
-    rounded: "{rounded.control}"
-    padding: "0 17px"
+    backgroundColor: "{colors.accent}"
+    textColor: "#ffffff"
+    rounded: "{rounded.pill}"
     height: "44px"
-  button-primary-hover:
-    backgroundColor: "{colors.gilt-hover}"
   button-secondary:
-    backgroundColor: "{colors.plate}"
-    textColor: "{colors.text}"
-    rounded: "{rounded.control}"
-    padding: "0 17px"
+    backgroundColor: "{colors.field}"
+    textColor: "{colors.ink}"
+    borderColor: "{colors.rule}"
+    rounded: "{rounded.pill}"
     height: "44px"
   field:
-    backgroundColor: "{colors.plate}"
-    textColor: "{colors.text}"
-    rounded: "{rounded.control}"
-    padding: "9px 12px"
+    backgroundColor: "{colors.field}"
+    textColor: "{colors.ink}"
+    borderColor: "{colors.rule}"
+    rounded: "{rounded.field}"
     height: "48px"
   plate:
     backgroundColor: "{colors.plate}"
+    borderColor: "{colors.rule-soft}"
     rounded: "{rounded.plate}"
-  level-track:
+  segmented:
     backgroundColor: "{colors.inset}"
-    rounded: "{rounded.track}"
-    padding: "3px"
+    rounded: "{rounded.pill}"
+    height: "48px"
   level-plenty:
-    backgroundColor: "{colors.hover}"
-    textColor: "{colors.ok-ink}"
-    rounded: "{rounded.segment}"
-    height: "44px"
+    backgroundColor: "{colors.field}"
+    borderColor: "{colors.ink}"
+    textColor: "{colors.ink}"
   level-low:
-    backgroundColor: "{colors.caution}"
-    textColor: "{colors.ground}"
-    rounded: "{rounded.segment}"
-    height: "44px"
+    backgroundColor: "{colors.low}"
+    textColor: "{colors.ink}"
   level-gone:
-    backgroundColor: "{colors.alert}"
-    textColor: "{colors.ground}"
-    rounded: "{rounded.segment}"
-    height: "44px"
-  tag:
+    backgroundColor: "{colors.gone}"
+    textColor: "#ffffff"
+  date-chip:
     backgroundColor: "{colors.inset}"
-    textColor: "{colors.text2}"
-    rounded: "{rounded.tag}"
-    padding: "0 8px"
-    height: "24px"
-  sticker:
-    backgroundColor: "{colors.text2}"
-    textColor: "{colors.plate}"
-    rounded: "{rounded.sticker}"
-    height: "24px"
+    rounded: "{rounded.pill}"
+    height: "28px"
+  filter-pill:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.ground}"
+    rounded: "{rounded.pill}"
+  rail-item-current:
+    backgroundColor: "{colors.plate}"
+    rounded: "{rounded.pill}"
+    width: "{spacing.rail-wide}"
   tab-bar:
     backgroundColor: "{colors.plate}"
-    textColor: "{colors.text2}"
+    textColor: "{colors.ink2}"
     height: "{spacing.tab-bar}"
 ---
 
@@ -156,110 +161,100 @@ components:
 
 ## Overview
 
-**Creative North Star: "Meridian in the Kitchen"**
+**Creative North Star: "A Quiet Kitchen Instrument"**
 
-Cupboard is set in the Meridian palette: warm enamel legends on night-slate grounds, stepped ground, plate, inset, with a 1px rule on every edge, and a single gilt accent for "here" and the one primary action. Light mode is its paper counterpart, made from the same hues darkened until text and state colours meet WCAG AA, not an inversion. The layout stays a standard mobile app (bottom tabs on phones, a left rail on iPad, grouped rows, segmented controls, a bottom sheet or dialog), so nobody has to learn it.
+Cupboard looks like a well-made piece of software for the kitchen, not a themed one: warm white panels on a putty stone ground, near-black ink, one teal, and every figure (counts, dates, prices, days) set in mono so numbers line up and read as data. Shape is soft and round: pill buttons and controls, 16px panels. There is no costume; the warmth comes from the stone ground and the type.
 
-The signature move is the date sticker: a small label with a tab and the weekday and date beside it. For later it reads "USE BY" or "BEST BEFORE" in plain tones; when soon the tab says "TODAY" or "TOMORROW" in amber. Past a best-before it reads "2 DAYS PAST" in the same amber, because that date is a guide and a past one means "use this first". Past a use-by, a safety date, it reads "2 DAYS OVER" in red: the one alarm. It sits on its own line under a chilled item, with the three-segment level control (Plenty, Low, Gone) above it.
+It is drawn for a computer's browser first, then made to work on an iPad and an iPhone (both installed to the home screen). On a computer the sidebar sits on the ground beside a full-height rule, with the current screen as a raised pill; on iPad it narrows to icons over labels; on a phone it becomes a bottom tab bar.
 
-Used one-handed in a bright kitchen or a dim one, and on an iPad on a stand with a hardware keyboard. It is tuned for scanning: name, level, date, in that order, with 44px targets and nothing that moves without meaning.
+Light is **putty**: ink on warm stone, warm white panels. Dark is **the counter**: stone-coloured text on near-black, panels a step lighter. Appearance (System, Light, Dark) is in Settings and applied before first paint.
 
 **Key Characteristics:**
-- Night-slate grounds by default on dark, warm paper on light; Appearance (System, Light, Dark) in Settings, applied before first paint.
-- Gilt (the accent) marks only "here" (the current tab, focus) and the primary button. Text links and quiet buttons take the link blue.
-- State colours only report: Plenty is quiet (a tinted segment with a teal outline and the word), Low is amber, Gone is alert red. Never colour alone: the word is always there.
-- One family, Atkinson Hyperlegible Next, tabular figures throughout.
-- Flat by tone and a 1px rule; the only shadow belongs to the sheet and the toast.
-- Corners step 12 / 8 / 6 / 5 by depth.
+- Teal marks "here" and the one action to press. Amber and red report low and gone. Done (a tick, the basket filling up) is solid ink.
+- Two families: Host Grotesk for words, JetBrains Mono for figures and small caps.
+- Flat by tone with hairlines; separation comes from the panel against the ground.
+- Round: pills for buttons, segmented controls, chips and filters; 16px panels; 12px fields.
 
 ## Colors
 
-The Meridian palette as given for dark; a derived paper variant for light. Restrained: neutrals, one accent, three states, one link colour.
+Restrained: a stone ground, warm white panels, ink, one teal, two reporting colours.
 
 ### Primary
-- **Gilt** (`#c9a24f`; hover `#d8b468`): the primary button fill (ground-coloured text, 7:1), the current tab, the focus ring. On paper, text and rings that need gilt use **Gilt ink** (`#7a5a0e`) because the fill is too light to carry text.
-- **Link** (`#8fb0d3` dark, `#2c5c8c` light): text links and quiet buttons.
+- **Teal** (`#256f82`, hover `#1d5b6b` light, `#2d8299` dark): the primary button (white text), the current tab's icon and mark, today's day block on Cook, the focus ring, and the "here" ring on a List line you have just come back to. Teal text uses **Teal ink** (`#1f6070` light, `#7fc2d2` dark), which is also the link colour.
 
 ### Neutral
-- **Ground**: the page. **Plate**: raised surfaces (cards, rows, sheets, bars). **Inset**: wells (segmented tracks, chips, notes). **Hover** and **Selection**: pressed and chosen fills. **Rule**: every edge and divider. **Text**, **Text 2** (secondary text, 7:1 on ground), **Muted** (icons and decoration only; never text).
-- Paper counterparts: ground `#f1ede1`, plate `#fbf9f2`, inset `#e6e1d2`, rule `#d0cab8`, text `#1b2029`, text 2 `#555146`.
+- **Ground** (the page and the sidebar), **Plate** (panels, rows, sheets), **Field** (inputs, secondary buttons, the chosen segment), **Inset** (segmented tracks, chips, notes), **Hover**, **Rule** (the sidebar's edge, field borders) and **Rule soft** (panel edges, row dividers), **Ink**, **Ink 2** (secondary text, 4.5:1 or better on every surface), **Muted** (placeholders and icons only).
 
 ### State
-- **Ok** `#6fb39a` (text `#8cc7b0` dark, `#2a6a54` light), **Caution** `#e0954f` (text `#8a4a0a` on paper), **Alert** `#e06c5a` (text `#ea8676` dark; `#c03a28` fill with white text and `#a8301f` text on paper). Tints are the state colour at about 16 to 22% over the plate.
-- The categorical series (`#8fb0d3 #6fb39a #d39a8f #a99ad6`) exist in the palette but Cupboard never uses them: no series are drawn.
+- **Low** `#e39a46` fill with ink text; `#874608` text and `#f2dfc6` tint on putty, `#eba965` and `#2c2117` on the counter. Also dates that are soon or past a best-before.
+- **Gone** `#c4321f` (`#b8392a` dark) fill with white text; text `#a62b1b` / `#f08b7d`, tints `#f3d6cf` / `#2f1814`. Also past a use-by.
+- **Done** is ink: a ticked box is solid ink, the basket bar fills with ink.
 
 ### Named Rules
-**The Here and On Rule.** Gilt marks where you are and the one thing to press. If gilt does anything else, it is wrong.
+**The Here and Press Rule.** Teal marks where you are and the one thing to press. Never two teal actions at once; when a List line asks "Did it go in the basket?", Mark as bought steps down to secondary. Recording on the mic is solid ink, not teal.
 
-**The Reporting Rule.** Ok, Caution and Alert say what state something is in. They never decorate, and they never carry meaning without a word beside them.
+**The Reporting Rule.** Amber and red say what state something is in, always with a word beside them. They never decorate.
 
 ## Typography
 
-**Family:** Atkinson Hyperlegible Next Variable (self-hosted via fontsource) with system-ui behind it. One family; hierarchy by weight and size.
+**Families:** Host Grotesk Variable and JetBrains Mono Variable, self-hosted via fontsource, with system-ui and ui-monospace behind them. In the markup "bold" is 600 and "semibold" 560: Host Grotesk is set lighter than a system face.
 
-- **Title** (650, 1.75rem): the screen name.
-- **Section** (650, 1.0625rem): group headings.
-- **Body** (400, 1rem): rows and copy. Item names run 700 at 1.0625rem.
-- **Meta** (400, 0.875rem, Text 2): categories, helper lines.
-- **Label** (700, 0.8125rem, Text 2): counts, field labels. Sentence case, no tracking.
-- The sticker's tab is the only uppercase, at 0.6875rem with 0.05em tracking.
-- Inputs are 16px so iOS never zooms.
+- **Title** (500, 2.5rem desktop, 2rem phone, -0.035em): the screen name.
+- **Section** (560, 1.125rem): panel and group headings. Item names run 560 at 1.0625rem.
+- **Body** (400, 1rem) and **Meta** (400, 0.875rem, Ink 2).
+- **Label** (540, 0.8125rem, Ink 2): field labels and small headings.
+- **Figure** (mono 450, 2.25rem): counts that matter, such as "5 lines" and "2 of 5" (the "of" in Host Grotesk).
+- **Count** (mono 500, 0.75rem, Ink 2): the count or sum beside a heading ("4 items", "5 left · £6.77").
+- **Caps** (mono 500, 0.6875rem, 0.06em, uppercase): a date chip's kind ("USE BY"), a day block's weekday, an idea's source. The only uppercase.
+- Prices, quantities, minutes and day numbers are mono. Inputs are 16px so iOS never zooms.
 
 ## Layout
 
-Cupboard is used on iPhone and iPad (installed to the home screen, portrait and landscape, Split View and Slide Over), with touch first and a hardware keyboard welcome. Layout follows two rules: the **viewport** picks the navigation, and the **content width** picks the screen layout.
+The **viewport** picks the navigation and the **content width** (container queries on `main`) picks each screen's layout.
 
 ### Breakpoints
-- **Compact, under 700px** (phones, Slide Over, narrow Split View down to 320px): one column, 16px side padding plus the safe-area insets, a bottom tab bar (60px plus the home-indicator inset). Sticky action bars sit directly above the tab bar.
-- **Regular, 700px and up** (iPad, wide Split View): the tab bar becomes a left rail, 5.75rem wide with icon over label, and from **1024px** 14rem wide with the app mark, name and horizontal items. Page padding grows to 1.5rem, and to 2rem from 1024px. Sticky bars sit at the bottom edge of the content.
-- **Content width** (container queries on the area beside the rail, so Split View and the rail are accounted for): from **40rem** lists flow into two columns (`flow`) and an ask box puts its button beside the field; from **48rem** Stock splits into a sticky working column (say it, filter, use soon) of 22rem beside the location groups, and Settings runs two columns; from **52rem** Confirm and Cooked become two panes (what was said and the correction box beside the changes), with the action bar full width underneath; from **56rem** the List total moves into a 19rem side panel with its action; from **60rem** the three Cook ideas sit side by side, below that each idea is a wide card (text, then stock and action).
-- A list line has its own container: under 40rem it stacks (name and price, product, stepper); from 40rem it becomes one row (name, product, stepper, price).
-- Page widths cap at 40rem (compact), 60rem (Settings), 64rem (Confirm, Cooked), 72rem (List) and 80rem (Stock, Cook), centred.
+- **Desktop, 1024px and up:** a 15rem sidebar on the ground with the mark and "Cupboard", horizontal pill items and a full-height rule; page padding 2.5rem; pages cap at 82rem (Stock, Cook, List), 72rem (Settings, Confirm, Cooked).
+- **iPad, 700 to 1023px:** a 6rem rail with icon over label; padding 1.75rem.
+- **Phone, under 700px:** a bottom tab bar (64px plus the home-indicator inset) on a lightly blurred plate, a 2px teal mark over the current tab; padding 16px plus safe areas.
+- **Content width:** from about 66rem, Stock puts Use soon and On the list in a 21rem sticky side column, List runs two lanes (To add, then a 23rem sticky In the basket), and the three Cook ideas sit side by side under Planned. Below that, side panels move above the content and lanes stack. Below about 38 to 47rem, rows become two lines (name and date chip, then the level control full width) and the Tell Cupboard buttons drop under the field.
 
 ### Touch and keyboard
-Every target stays at 44px or more at every width. Hover styles apply only on fine pointers. Escape closes the edit dialog, Enter submits forms, and Command or Control with Enter sends a dictation or correction box. Focus rings are always visible.
-
-### Edit surfaces
-The edit form is a bottom sheet in compact and a centred 32rem dialog from 700px.
+Every target is 44px or more. Hover styles apply only on fine pointers. Arrow keys move along filters and segmented controls; Escape closes the edit dialog; Command or Control with Enter sends Tell Cupboard or a correction. Focus rings (2px teal, 2px off) are always visible.
 
 ## Elevation & Depth
-## Elevation & Depth
 
-Flat by tone: ground, plate, inset, with a 1px rule. The bottom sheet and the toast carry the only shadows. No glass, no gradients, no blur.
-
-## Shapes
-
-Plates and cards 12px; buttons, fields and tracks 8 to 10px; segments 7px; tags 6px; stickers 5px with a 1.5px border. Every container edge is a 1px rule.
+Flat by tone: the plate against the ground, hairline rules. The sheet, dialog and toast carry the only shadows. The phone tab bar and the sticky action bar are slightly translucent with a blur, so content passing under them stays readable; nothing else uses blur or gradients.
 
 ## Components
 
-- **Buttons:** 44px high, 8px corners, 650 weight. Primary (gilt, ground-coloured text), secondary (plate and rule), quiet (link-coloured text), danger (alert text, outlined). Busy keeps the label and adds a 16px spinner; width does not change. A disabled primary drops to an inset fill with muted text.
-- **Level control:** three 44px segments on an inset track. Plenty chosen is a tinted segment with an Ok outline and Ok text; Low chosen is a solid Caution fill; Gone chosen is a deep alert fill (`#ad3c2e` in dark, `#c03a28` in light) with an alert-text ring, so it stays apart from Caution even in dark. All three are always spelled out. One tab stop per control; the arrow keys move between the three.
-- **Use-by sticker:** see Overview.
-- **Rows:** plate groups divided by rules, 10 to 12px vertical padding.
-- **Fields:** 48px, 8px corners, an edge colour that reaches 3:1 against its surround (`#86806e` on paper, `#6a717d` on dark), a gilt-ink border and soft gilt ring on focus. Row dividers and card edges use the softer rule.
-- **Tags and chips:** small inset-toned labels for source, minutes, stock items used; state tags use the state tint and text.
-- **Navigation:** a bottom tab bar (compact) or a left rail (regular); the current item is gilt-ink text with a 3px gilt mark on the bar, a gilt-tint pill in the rail.
-- **Bottom sheet / dialog:** edit an item; rounded top corners and a 240ms rise in compact, a centred dialog from 700px.
-- **Waiting:** a status line that changes as the work proceeds, a shimmer bar and skeleton cards; used for the 5 to 20 second AI calls.
-- **Notice:** a short toast at the top safe area (so it never covers the rows or the action bar) on the hover tone with a selection edge; it can carry a link or an Undo.
-- **Offline:** a fixed warm strip at the top while the device is offline; the layout does not move.
+- **Sidebar and tab bar:** on the ground; the current screen is a raised plate pill with a teal icon (desktop and iPad) or a teal mark (phone).
+- **Buttons:** 44px pills, 540 weight. Primary teal; secondary field with a rule border; quiet is teal-ink text; danger is gone-ink text with a tinted outline. On a fine pointer a button steps up 1px on hover and sinks 1px (scale .985) when pressed. Busy keeps the label and adds a spinner.
+- **Segmented control (levels and every one-of choice):** a pill track on inset; the choice in force is a raised field pill. For a level: Plenty an ink ring (quiet on purpose), Low solid amber, Gone solid red. Words always present.
+- **Date chip:** a pill: the kind in mono caps ("USE BY", "BEST BEFORE"), then how soon ("today", "2 days over") or the date. Inset when later, amber tint when soon or past a best-before, red tint past a use-by.
+- **Filters:** outlined pills with a mono count; the current one is solid ink.
+- **Tell Cupboard:** a composer panel: the label and its help on one line, then the field with the mic and Check it beside it (under it on a phone).
+- **Rows:** plates divided by soft rules; a row tints on hover.
+- **List:** a progress panel with "2 of 5", an ink bar that fills, and the amount; lines with no product sit on a faint inset; the return prompt is a teal-tint line with a 2px teal ring.
+- **Cook:** idea cards with a mono source line, the title, minutes in mono and what they use in an inset well; Planned rows lead with a day block (mono weekday and date, teal for today).
+- **Bottom sheet / dialog:** a sheet with 20px top corners on a phone, a centred 20px dialog from 700px.
+- **Notice, waiting, offline:** a top toast on a plate with Undo or a link; status lines with shimmer and skeleton cards for 5 to 20 second AI calls; an in-flow offline strip that never covers content.
 
 ## Motion
 
-State changes 150ms on an exponential ease-out; the sheet rises 240ms; shimmer and spinner while waiting. Nothing animates on page load. Reduced motion turns shimmer, entrance and transitions off.
+Hover in 150ms, out 120ms, press 90ms, on one ease-out (`cubic-bezier(.2,.8,.2,1)`); a button steps 1px, the basket bar slides by transform, the sheet rises 240ms. Nothing animates on load or on scroll. Reduced motion keeps colour changes and drops movement, shimmer and entrances.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** spell out the level and the use-by state in words as well as colour.
-- **Do** keep gilt to "here" and the one primary action.
+- **Do** spell out the level and the date state in words as well as colour.
+- **Do** keep teal to "here" and the one primary action.
+- **Do** set every figure in mono, and keep prices in pounds labelled as estimates.
 - **Do** keep every tap target at 44px or more and every input at 16px.
+- **Do** design for a wide browser window first, then check iPad and phone widths.
 - **Do** make slow work look slow on purpose.
-- **Do** keep prices in pounds with tabular figures and label totals as estimates.
 
 ### Don't:
-- **Don't** use state colours for decoration, or Plenty as a loud fill.
-- **Don't** add shadows, gradients or glass; separate surfaces by tone and rule.
-- **Don't** introduce a second typeface, or uppercase labels beyond the sticker tab.
+- **Don't** use amber or red for decoration, or Plenty as a loud fill.
+- **Don't** use mono for words that are not figures, labels or small caps.
+- **Don't** add gradients or extra shadows; separate surfaces by tone and hairline.
 - **Don't** hide a destructive action behind a single tap: it asks once, inline.

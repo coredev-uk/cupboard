@@ -62,10 +62,15 @@
   {:else if route.name === "settings"}
     <Settings />
   {:else}
-    <div class="page">
-      <h1 class="t-title">Not found</h1>
-      <p class="t-meta mt-2">There is nothing at this address.</p>
-      <a href="/" class="btn btn-primary mt-4">Back to Stock</a>
+    <div class="page [--page-max:40rem]">
+      <header class="mb-6">
+        <h1 class="t-title">Not found</h1>
+        <p class="mt-2 max-w-[60ch] text-[0.9375rem] text-ink2 @min-[48rem]/main:text-base">There is nothing at this address.</p>
+      </header>
+      <div class="plate p-4">
+        <p class="t-meta mb-4">The link may be out of date. Your stock is where you left it.</p>
+        <a href="/" class="btn btn-primary">Back to Stock</a>
+      </div>
     </div>
   {/if}
 </main>

@@ -1,18 +1,17 @@
 <script lang="ts">
-  import { LOCATIONS, type Item, type Level, type Location, type StockResponse } from "@shared/api";
+  import { LOCATIONS, type Item, type Level, type Location, type ShoppingList, type StockResponse } from "@shared/api";
   import Button from "../components/Button.svelte";
-  import Choice from "../components/Choice.svelte";
   import ErrorNote from "../components/ErrorNote.svelte";
   import Icon from "../components/Icon.svelte";
   import ItemSheet from "../components/ItemSheet.svelte";
   import LevelControl from "../components/Level.svelte";
   import Loading from "../components/Loading.svelte";
-  import PageHeader from "../components/PageHeader.svelte";
   import UseBy from "../components/UseBy.svelte";
   import ReceiptButton from "../components/ReceiptButton.svelte";
   import VoiceBox from "../components/VoiceBox.svelte";
   import { api, errorMessage } from "../lib/api";
-  import { categoryLabel, LEVEL_LABEL, LOCATION_LABEL, useByInfo } from "../lib/format";
+  import { categoryLabel, LEVEL_LABEL, LOCATION_LABEL, pounds, useByInfo } from "../lib/format";
+  import { roving } from "../lib/roving";
   import { drafts, showNotice } from "../lib/store.svelte";
 
   let data = $state<StockResponse | null>(null);
@@ -21,6 +20,8 @@
   let filter = $state<"all" | Location>("all");
   let text = $state("");
   let query = $state("");
+  // The side panel only; if the list can't be fetched, the panel is left out.
+  let list = $state<ShoppingList | null>(null);
 
   let sheetOpen = $state(false);
   let editing = $state<Item | null>(null);
@@ -34,6 +35,11 @@
     }
   }
   load();
+
+  api
+    .list()
+    .then((next) => (list = next))
+    .catch(() => {});
 
   // Quick taps overlap; only the latest one may settle the row.
   const latest = new Map<number, number>();
@@ -79,122 +85,134 @@
     load();
   }
 
-  const visible = $derived(
-    data
-      ? data.items.filter(
-          (item) =>
-            (filter === "all" || item.location === filter) && item.name.toLowerCase().includes(query.trim().toLowerCase()),
-        )
-      : [],
+  function isUseSoon(item: Item): boolean {
+    return (
+      !!item.useBy && item.level !== "gone" && useByInfo(item.useBy, data!.today, data!.useSoonDays).state !== "later"
+    );
+  }
+
+  const found = $derived(
+    data ? data.items.filter((item) => item.name.toLowerCase().includes(query.trim().toLowerCase())) : [],
   );
+  const visible = $derived(filter === "all" ? found : found.filter((item) => item.location === filter));
+  const counts = $derived({
+    all: found.length,
+    fridge: found.filter((item) => item.location === "fridge").length,
+    freezer: found.filter((item) => item.location === "freezer").length,
+    cupboard: found.filter((item) => item.location === "cupboard").length,
+  });
+  // Soonest first; the whole kitchen, narrowed only by the search.
   const useSoon = $derived(
-    data
-      ? visible.filter(
-          (item) =>
-            item.useBy && item.level !== "gone" && useByInfo(item.useBy, data!.today, data!.useSoonDays).state !== "later",
-        )
-      : [],
+    found.filter(isUseSoon).sort((a, b) => (a.useBy ?? "").localeCompare(b.useBy ?? "") || a.name.localeCompare(b.name)),
   );
   const groups = $derived(
     LOCATIONS.map((location) => ({
       location,
-      items: visible.filter((item) => item.location === location && !useSoon.includes(item)),
+      items: visible.filter((item) => item.location === location),
     })).filter((group) => group.items.length > 0),
   );
 
   const summary = $derived.by(() => {
-    if (!data || data.items.length === 0) return undefined;
-    const low = data.items.filter((item) => item.level === "low").length;
-    const gone = data.items.filter((item) => item.level === "gone").length;
-    const parts = [`${data.items.length} items`];
-    if (low) parts.push(`${low} low`);
-    if (gone) parts.push(`${gone} gone`);
-    return parts.join(" · ");
+    if (!data || data.items.length === 0) return null;
+    return {
+      items: data.items.length,
+      low: data.items.filter((item) => item.level === "low").length,
+      gone: data.items.filter((item) => item.level === "gone").length,
+      soon: data.items.filter(isUseSoon).length,
+    };
+  });
+
+  const listLines = $derived.by(() => {
+    if (!list) return null;
+    const lines = list.groups.flatMap((group) => group.lines);
+    return {
+      count: lines.length,
+      stock: lines.filter((line) => line.source === "stock").length,
+      meals: lines.filter((line) => line.source === "meal").length,
+    };
+  });
+
+  const listMeta = $derived.by(() => {
+    if (!list || !listLines) return "";
+    const parts: string[] = [];
+    if (listLines.stock) parts.push(`${listLines.stock} low or gone`);
+    if (listLines.meals) parts.push(`${listLines.meals} for planned meals`);
+    let meta = parts.length ? `${parts.join(", ")}.` : "Nothing is low or gone.";
+    if (list.total > 0) {
+      meta += ` About ${pounds(list.total)} at ${list.shop.name}`;
+      if (list.unpriced) meta += `, ${list.unpriced} ${list.unpriced === 1 ? "line" : "lines"} without a price`;
+      meta += ".";
+    }
+    return meta;
   });
 
   const filterOptions = [
     { value: "all" as const, label: "All" },
     ...LOCATIONS.map((value) => ({ value, label: LOCATION_LABEL[value] })),
   ];
+
+  const hasSide = $derived(!!data && data.items.length > 0 && (useSoon.length > 0 || !!listLines));
 </script>
 
-{#snippet row(item: Item, showLocation: boolean)}
-  <li class="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2.5">
-    <button
-      type="button"
-      class="row-edit -m-1 min-h-11 min-w-28 flex-1 rounded-md bg-transparent p-1 text-left"
-      onclick={() => edit(item)}
-    >
-      <span class="flex items-start gap-1 text-[1.0625rem] leading-snug font-bold {item.level === 'gone' ? 'text-ink2' : ''}">
-        <span class="min-w-0"><span class="sr-only">Edit </span>{item.name}</span>
-        <span class="mt-px shrink-0 text-muted"><Icon name="chevron" size={16} /></span>
+{#snippet row(item: Item)}
+  <li class="srow">
+    <button type="button" class="srow-name" onclick={() => edit(item)}>
+      <span class="srow-title" data-gone={item.level === "gone" ? "" : undefined}>
+        <span class="sr-only">Edit </span>{item.name}
       </span>
       <span class="t-meta block">
-        {item.brand ? `${item.brand} · ` : ""}{showLocation ? `${LOCATION_LABEL[item.location]} · ` : ""}{categoryLabel(item.category)}
+        {item.brand ? `${item.brand} · ` : ""}{categoryLabel(item.category)}
       </span>
-</button>
-    <LevelControl value={item.level} label="Level of {item.name}" onchange={(level) => setLevel(item, level)} />
-    {#if item.useBy && data && item.level !== "gone"}
-      <div class="basis-full">
+    </button>
+    <div class="srow-date">
+      {#if item.useBy && data && item.level !== "gone"}
         <UseBy useBy={item.useBy} dateKind={item.dateKind} today={data.today} soonDays={data.useSoonDays} />
-      </div>
-    {/if}
+      {/if}
+    </div>
+    <div class="srow-level">
+      <LevelControl value={item.level} label="Level of {item.name}" onchange={(level) => setLevel(item, level)} />
+    </div>
+    <!-- The name above is the control for keyboards and screen readers; this is the same door for the pointer. -->
+    <button type="button" class="srow-edit" tabindex="-1" aria-hidden="true" onclick={() => edit(item)}>
+      <Icon name="pencil" size={18} />
+    </button>
   </li>
 {/snippet}
 
-<div class="page [--page-max:80rem]">
-  <PageHeader title="Stock" lead={summary}>
-    {#snippet actions()}
-      <button type="button" class="icon-btn" aria-label="Add an item by hand" onclick={() => edit(null)}>
-        <Icon name="plus" />
-      </button>
-    {/snippet}
-  </PageHeader>
-
-  <div class="stock-split">
-    <div class="stock-side">
-      {#if drafts.voice}
-        <div class="plate mb-3 flex items-center justify-between gap-3 p-3.5" role="status">
-          <p class="text-[0.9375rem]"><span class="font-bold">An update is waiting.</span> Check it before it's lost.</p>
-          <a href="/update/{drafts.voice.id}" class="btn btn-primary shrink-0">Review</a>
-        </div>
-      {/if}
-
-      <VoiceBox bind:text />
-      <ReceiptButton />
-
-      {#if data && data.items.length >= 12}
-        <input
-          type="search"
-          class="field mt-4"
-          placeholder="Find an item"
-          aria-label="Find an item in stock"
-          bind:value={query}
-          autocomplete="off"
-          autocapitalize="off"
-          enterkeyhint="search"
-        />
-      {/if}
-
-      <div class="mt-4">
-        <Choice value={filter} options={filterOptions} label="Show" onchange={(next) => (filter = next)} />
-      </div>
-
-      <div class="mt-3"><ErrorNote message={rowError} /></div>
-
-      {#if data && useSoon.length > 0}
-        <section class="mt-5" aria-labelledby="soon">
-          <h2 id="soon" class="t-section mb-2 flex items-baseline gap-2">
-            Use soon <span class="t-label">{useSoon.length}</span>
-          </h2>
-          <ul class="plate rows m-0 list-none overflow-hidden p-0">
-            {#each useSoon as item (item.id)}{@render row(item, true)}{/each}
-          </ul>
-        </section>
+<div class="page [--page-max:82rem]">
+  <header class="mb-6 flex items-start justify-between gap-4 @min-[48rem]/main:items-end">
+    <div class="min-w-0">
+      <h1 class="t-title">Stock</h1>
+      {#if summary}
+        <p class="mt-2 max-w-[60ch] text-[0.9375rem] text-ink2 @min-[48rem]/main:text-base">
+          <b class="font-bold text-ink">{summary.items} {summary.items === 1 ? "item" : "items"}</b>{#if summary.low}{` · ${summary.low} low`}{/if}{#if summary.gone}{` · ${summary.gone} gone`}{/if}{#if summary.soon}{` · ${summary.soon} to use soon`}{/if}
+        </p>
       {/if}
     </div>
+    <div class="flex shrink-0 items-center gap-2">
+      <Button
+        class="@max-[38.75rem]/main:w-11 @max-[38.75rem]/main:px-0"
+        aria-label="Add an item by hand"
+        onclick={() => edit(null)}
+      >
+        <Icon name="plus" size={18} />
+        <span class="@max-[38.75rem]/main:hidden">Add an item</span>
+      </Button>
+    </div>
+  </header>
 
-    <div class="stock-main">
+  {#if drafts.voice}
+    <div class="plate mb-3 flex items-center justify-between gap-3 p-3.5" role="status">
+      <p class="text-[0.9375rem]"><span class="font-bold">An update is waiting.</span> Check it before it's lost.</p>
+      <a href="/update/{drafts.voice.id}" class="btn btn-secondary shrink-0">Review</a>
+    </div>
+  {/if}
+
+  <VoiceBox bind:text />
+  <ReceiptButton />
+
+  <div class="stock-grid" class:has-side={hasSide}>
+    <div class="min-w-0">
       {#if loadError}
         <div class="grid gap-3">
           <ErrorNote message={loadError} />
@@ -208,7 +226,7 @@
           <p class="t-meta mx-auto mt-1.5 max-w-[32ch]">
             Say what's in the kitchen and Cupboard sorts it into fridge, freezer and cupboard.
           </p>
-          <div class="mt-4 grid gap-2">
+          <div class="mx-auto mt-4 grid max-w-xs gap-2">
             <Button
               onclick={() => {
                 text = "Two tins of chickpeas, half a bag of rice, a pack of chicken thighs use by Friday, a full box of eggs";
@@ -219,28 +237,87 @@
           </div>
         </section>
       {:else}
-        <div class="flow">
-          <div class="flow-cols">
-            {#each groups as group (group.location)}
-              <section aria-labelledby="loc-{group.location}">
-                <h2 id="loc-{group.location}" class="t-section mb-2 flex items-baseline gap-2">
-                  {LOCATION_LABEL[group.location]} <span class="t-label">{group.items.length}</span>
-                </h2>
-                <ul class="plate rows m-0 list-none overflow-hidden p-0">
-                  {#each group.items as item (item.id)}{@render row(item, false)}{/each}
-                </ul>
-              </section>
-            {/each}
-          </div>
+        {#if data.items.length >= 12}
+          <input
+            type="search"
+            class="field stock-search"
+            placeholder="Find an item"
+            aria-label="Find an item in stock"
+            bind:value={query}
+            autocomplete="off"
+            autocapitalize="off"
+            enterkeyhint="search"
+          />
+        {/if}
+
+        <div class="tabs" role="group" aria-label="Show" use:roving>
+          {#each filterOptions as option (option.value)}
+            <button
+              type="button"
+              aria-pressed={filter === option.value}
+              tabindex={filter === option.value ? 0 : -1}
+              onclick={() => (filter = option.value)}
+            >
+              {option.label} <span class="n">{counts[option.value]}</span>
+            </button>
+          {/each}
         </div>
 
-        {#if useSoon.length === 0 && groups.length === 0}
-          <p class="note-info">
+        <div class={rowError ? "mt-3" : ""}><ErrorNote message={rowError} /></div>
+
+        {#each groups as group (group.location)}
+          <section class="stock-loc" aria-labelledby="loc-{group.location}">
+            <h2 id="loc-{group.location}" class="t-section mb-2.5 flex items-baseline justify-between gap-3">
+              {LOCATION_LABEL[group.location]}
+              <span class="t-count">{group.items.length} {group.items.length === 1 ? "item" : "items"}</span>
+            </h2>
+            <ul class="plate rows m-0 list-none overflow-hidden p-0">
+              {#each group.items as item (item.id)}{@render row(item)}{/each}
+            </ul>
+          </section>
+        {/each}
+
+        {#if groups.length === 0}
+          <p class="note-info mt-4">
             {query.trim() ? `Nothing called “${query.trim()}”.` : `Nothing in the ${filter === "all" ? "kitchen" : LOCATION_LABEL[filter as Location].toLowerCase()} yet.`}
           </p>
         {/if}
       {/if}
     </div>
+
+    {#if hasSide && data}
+      <aside class="stock-side" aria-label="Use soon and the list">
+        {#if useSoon.length > 0}
+          <section class="plate panel" aria-labelledby="soon">
+            <h2 id="soon" class="t-section mb-2 flex items-baseline justify-between gap-3">
+              Use soon <span class="t-count">{useSoon.length}</span>
+            </h2>
+            <ul class="m-0 list-none p-0">
+              {#each useSoon as item (item.id)}
+                <li class="soon-row">
+                  <button type="button" class="soon-name" onclick={() => edit(item)}>
+                    <span class="sr-only">Edit </span>{item.name}
+                  </button>
+                  <UseBy useBy={item.useBy!} dateKind={item.dateKind} today={data.today} soonDays={data.useSoonDays} />
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
+
+        {#if listLines}
+          <section class="plate panel stock-list" aria-labelledby="on-list">
+            <h2 id="on-list" class="t-section mb-3">On the list</h2>
+            <p class="t-figure">
+              {listLines.count}
+              <span class="t-section text-ink2">{listLines.count === 1 ? "line" : "lines"}</span>
+            </p>
+            <p class="t-meta">{listMeta}</p>
+            <a href="/list" class="btn btn-secondary btn-block mt-3.5">Open the list</a>
+          </section>
+        {/if}
+      </aside>
+    {/if}
   </div>
 </div>
 

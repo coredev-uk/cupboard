@@ -101,17 +101,19 @@
     <Button type="submit" variant="primary" block {busy}>{item ? "Save" : "Add to stock"}</Button>
 
     {#if item}
-      {#if confirmDelete}
-        <div class="grid gap-2 rounded-lg border border-rule p-3">
-          <p class="text-[0.9375rem]">Delete {item.name} from stock?</p>
-          <div class="grid grid-cols-2 gap-2">
-            <Button disabled={busy} onclick={() => (confirmDelete = false)}>Keep it</Button>
-            <Button variant="danger" {busy} onclick={remove}>Delete</Button>
+      <div class="border-t border-rule-soft pt-4">
+        {#if confirmDelete}
+          <div class="grid gap-3 rounded-2xl bg-inset p-4">
+            <p class="text-[0.9375rem] font-bold">Delete {item.name} from stock?</p>
+            <div class="grid grid-cols-2 gap-2">
+              <Button disabled={busy} onclick={() => (confirmDelete = false)}>Keep it</Button>
+              <Button variant="danger" {busy} onclick={remove}>Delete</Button>
+            </div>
           </div>
-        </div>
-      {:else}
-        <Button variant="danger" block disabled={busy} onclick={() => (confirmDelete = true)}>Delete item</Button>
-      {/if}
+        {:else}
+          <Button variant="danger" block disabled={busy} onclick={() => (confirmDelete = true)}>Delete item</Button>
+        {/if}
+      </div>
     {/if}
   </form>
 </Sheet>

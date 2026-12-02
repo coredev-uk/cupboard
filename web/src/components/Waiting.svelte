@@ -28,13 +28,21 @@
   </p>
   <div class="shimmer mt-3.5 h-1.5"></div>
 </div>
-<div class="ideas mt-3" aria-hidden="true">
+<div class="ideas" aria-hidden="true">
   {#each [0, 1, 2] as n (n)}
-    <div class="plate p-4" style="opacity: {1 - n * 0.22}">
-      <div class="shimmer h-5 w-3/5"></div>
-      <div class="shimmer mt-3 h-3.5 w-full"></div>
-      <div class="shimmer mt-2 h-3.5 w-4/5"></div>
-      <div class="mt-4 flex gap-2"><div class="shimmer h-7 w-20"></div><div class="shimmer h-7 w-24"></div></div>
+    <div class="plate idea" style="opacity: {1 - n * 0.22}">
+      <div class="idea-hd">
+        <div class="shimmer h-3 w-2/5"></div>
+        <div class="shimmer mt-3 h-6 w-4/5"></div>
+        <div class="shimmer mt-2.5 h-3.5 w-1/4"></div>
+      </div>
+      <div class="uses">
+        <div class="shimmer my-3 h-3.5 w-3/5"></div>
+        <div class="shimmer my-3 h-3.5 w-1/2"></div>
+        <div class="shimmer my-3 h-3.5 w-2/3"></div>
+      </div>
+      <div class="idea-need"><div class="shimmer h-3.5 w-4/5"></div></div>
+      <div class="idea-foot"><div class="shimmer h-11 w-full"></div><div class="shimmer h-11 w-24"></div></div>
     </div>
   {/each}
 </div>
