@@ -70,6 +70,20 @@ const ai = fakeAi({
       });
     return { value: { changes, preferences: [], unclear: said.includes("?") ? ["Couldn't tell what the question was about."] : [] } };
   },
+  receipt_update: () => ({
+    value: {
+      shop: "Supermarket",
+      summary: "Supermarket, Tue 1 Dec",
+      changes: [
+        { action: "add", itemId: null, name: "milk", category: "dairy", location: "fridge", level: "plenty", useBy: null, dateKind: "use-by", brand: null },
+        { action: "add", itemId: null, name: "peas", category: "frozen", location: "freezer", level: "plenty", useBy: null, dateKind: "best-before", brand: null },
+        { action: "add", itemId: null, name: "baked beans", category: "tins and jars", location: "cupboard", level: "plenty", useBy: null, dateKind: "best-before", brand: "Heinz" },
+        { action: "add", itemId: null, name: "sourdough", category: "carbs", location: "cupboard", level: "plenty", useBy: null, dateKind: "best-before", brand: null },
+      ],
+      preferences: [],
+      unclear: ["MXD PCK 4X"],
+    },
+  }),
   meal_ideas: () => {
     const ids = firstIds();
     return {

@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import type { Category, ShoppingList } from "../shared/api.ts";
+import type { Category, Draft, ShoppingList } from "../shared/api.ts";
 import { strictJsonSchema } from "../server/ai/openrouter.ts";
 import { createApp } from "../server/app.ts";
 import { openDb } from "../server/db.ts";
 import { loadConfig } from "../server/env.ts";
-import { applyDraft, pick, resolveChanges, startDraft, suggest, type Deps } from "../server/flows.ts";
+import { applyDraft, dropShopBrand, pick, resolveChanges, startDraft, suggest, type Deps } from "../server/flows.ts";
 import { buildList, Matcher } from "../server/list.ts";
 import { coveredByStaple, nameKey } from "../server/names.ts";
 import { addMeal, addPreference, listItems, upsertItem } from "../server/store.ts";
@@ -77,6 +77,49 @@ describe("voice updates", () => {
     expect(draft.changes[0]!.before?.level).toBe("plenty");
     // A removal without an id can't be applied.
     expect(draft.preferences).toEqual([]);
+  });
+
+  test("a receipt photo becomes a draft that restocks what was bought", async () => {
+    const { db, deps, ai } = setup({
+      receipt_update: () => ({
+        value: {
+          shop: "Corner Shop",
+          summary: "Corner shop receipt, 3 lines",
+          changes: [
+            { action: "add", itemId: null, name: "milk", category: "dairy", location: "fridge", level: "plenty", useBy: null, dateKind: "use-by", brand: null },
+            { action: "add", itemId: null, name: "baked beans", category: "tins and jars", location: "cupboard", level: "plenty", useBy: null, dateKind: "best-before", brand: "Heinz" },
+            { action: "add", itemId: null, name: "bread", category: "carbs", location: "cupboard", level: "plenty", useBy: null, dateKind: "best-before", brand: "Corner Shop" },
+          ],
+          preferences: [],
+          unclear: ["CRSP MXD 6PK"],
+        },
+      }),
+    });
+    const milk = upsertItem(db, { name: "milk", category: "dairy", location: "fridge", level: "gone" });
+    const app = createApp({ ...deps, matcher: new Matcher(db, deps.ai) });
+    const send = (type: string) =>
+      app.request("/api/receipt", { method: "POST", body: new Uint8Array(64), headers: { "Content-Type": type } });
+
+    expect((await send("image/heic")).status).toBe(400);
+    const draft = (await (await send("image/jpeg")).json()) as Draft;
+    expect(draft.source).toBe("receipt");
+    expect(draft.transcript).toEqual(["Corner shop receipt, 3 lines"]);
+    expect(draft.changes.map((c) => [c.action, c.itemId, c.name, c.brand])).toEqual([
+      ["update", milk.id, "milk", null],
+      ["add", null, "baked beans", "Heinz"],
+      // The shop's own name isn't a brand to hold the bread to.
+      ["add", null, "bread", null],
+    ]);
+    expect(draft.unclear).toEqual(["CRSP MXD 6PK"]);
+    expect(ai.calls[0]!.images?.[0]?.mime).toBe("image/jpeg");
+  });
+
+  test("a receipt drops the shop's own name as a brand, except where the shop only sells its own", () => {
+    expect(dropShopBrand("Tesco", "Tesco Express")).toBeNull();
+    expect(dropShopBrand("Tesco Finest", "Tesco")).toBe("Tesco Finest");
+    expect(dropShopBrand("Heinz", "Tesco")).toBe("Heinz");
+    expect(dropShopBrand("M&S", "M&S")).toBe("M&S");
+    expect(dropShopBrand("Aldi", "Aldi")).toBe("Aldi");
   });
 
   test("a parsed update applies as one transaction and saves preferences", async () => {

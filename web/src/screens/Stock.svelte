@@ -9,6 +9,7 @@
   import Loading from "../components/Loading.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import UseBy from "../components/UseBy.svelte";
+  import ReceiptButton from "../components/ReceiptButton.svelte";
   import VoiceBox from "../components/VoiceBox.svelte";
   import { api, errorMessage } from "../lib/api";
   import { categoryLabel, LEVEL_LABEL, LOCATION_LABEL, useByInfo } from "../lib/format";
@@ -160,6 +161,7 @@
       {/if}
 
       <VoiceBox bind:text />
+      <ReceiptButton />
 
       {#if data && data.items.length >= 12}
         <input

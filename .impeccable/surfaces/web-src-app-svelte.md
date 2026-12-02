@@ -18,4 +18,4 @@ OWN-WORLD: Night-slate grounds with warm enamel text on dark; warm paper with sl
 STORY: The user sees in a second what is running out and what must be used today, says or taps a change, checks it, and moves on.
 FIRST VIEWPORT: Top: screen title and counts. Then the "Tell Cupboard" box with the one primary button, the location filter, then "Use soon" as rows each carrying a use-by sticker, then stock by location. Bottom: four-tab bar clear of the home indicator (a left rail on iPad).
 FORM: Standard mobile and tablet app: tabs or rail, grouped list rows, segmented controls, a bottom sheet or dialog for editing. Seed: seed:f3d04c7b13cd4715.
-SIGNATURE MOVE: the use-by sticker (USE BY tab, weekday and date; plain, amber when soon, red when over) beside the three-segment level control.
+SIGNATURE MOVE: the date sticker (USE BY or BEST BEFORE tab, weekday and date; plain, amber when soon or past a best-before, red only when over a use-by) beside the three-segment level control.

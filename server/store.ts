@@ -220,6 +220,7 @@ export function updateSettings(db: Db, patch: Partial<SettingsValues>): Settings
 
 interface DraftRow {
   id: number;
+  source: string;
   transcript: string;
   changes: string;
   preferences: string;
@@ -240,11 +241,11 @@ export function saveDraft(db: Db, draft: Omit<Draft, "id"> & { id?: number }): D
     return { ...draft, id: draft.id };
   }
   const row = db
-    .query<{ id: number }, [string, string, string, string, string]>(
-      `INSERT INTO drafts (transcript, changes, preferences, unclear, created_at)
-       VALUES (?, ?, ?, ?, ?) RETURNING id`,
+    .query<{ id: number }, [string, string, string, string, string, string]>(
+      `INSERT INTO drafts (transcript, changes, preferences, unclear, source, created_at)
+       VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
     )
-    .get(...values, now());
+    .get(...values, draft.source, now());
   // Drafts are throwaway: keep a day's worth.
   db.query("DELETE FROM drafts WHERE created_at < ?").run(
     new Date(Date.now() - 86_400_000).toISOString(),
@@ -257,6 +258,7 @@ export function getDraft(db: Db, id: number): Draft | null {
   if (!row) return null;
   return {
     id: row.id,
+    source: row.source as Draft["source"],
     transcript: JSON.parse(row.transcript),
     changes: JSON.parse(row.changes),
     preferences: JSON.parse(row.preferences),

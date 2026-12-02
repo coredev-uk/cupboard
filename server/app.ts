@@ -26,6 +26,7 @@ import {
   plannedMeals,
   proposeCook,
   startDraft,
+  startReceiptDraft,
   suggest,
   USE_SOON_DAYS,
 } from "./flows.ts";
@@ -107,8 +108,25 @@ const AUDIO_FORMATS: Record<string, string> = {
   "audio/x-wav": "wav",
   "audio/mpeg": "mp3",
 };
-/** About ten minutes of compressed speech; dictation is seconds. */
-const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
+/** About ten minutes of compressed speech, or a phone photo; dictation is seconds. */
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+/** Receipt photos: what browsers send and vision models read (HEIC is converted in the browser). */
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+/** The Content-Type of a raw upload, without parameters. */
+function mediaType(c: Context): string {
+  return (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+}
+
+/** A raw upload (a recording or a photo), refused when empty or too big. */
+async function upload(c: Context, what: string): Promise<Uint8Array> {
+  const tooBig = `That ${what} is too big.`;
+  if (Number(c.req.header("content-length") ?? 0) > MAX_UPLOAD_BYTES) throw new FlowError(tooBig);
+  const data = new Uint8Array(await c.req.arrayBuffer());
+  if (data.byteLength === 0) throw new FlowError(`The ${what} was empty. Try again.`);
+  if (data.byteLength > MAX_UPLOAD_BYTES) throw new FlowError(tooBig);
+  return data;
+}
 
 const FIELD_NAMES: Record<string, string> = {
   name: "The name",
@@ -213,14 +231,9 @@ export function createApp(deps: Deps & { matcher: Matcher }, webDir?: string) {
     })
 
     .post("/transcribe", async (c) => {
-      const type = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
-      const format = AUDIO_FORMATS[type];
+      const format = AUDIO_FORMATS[mediaType(c)];
       if (!format) throw new FlowError("That recording isn't in a format Cupboard can read.");
-      const declared = Number(c.req.header("content-length") ?? 0);
-      if (declared > MAX_AUDIO_BYTES) throw new FlowError("That recording is too long.");
-      const audio = new Uint8Array(await c.req.arrayBuffer());
-      if (audio.byteLength === 0) throw new FlowError("The recording was empty. Try again.");
-      if (audio.byteLength > MAX_AUDIO_BYTES) throw new FlowError("That recording is too long.");
+      const audio = await upload(c, "recording");
       // What's in stock is what's likely to be said, so it steers the spelling.
       const names = [...new Set(listItems(db).map((item) => item.name))].slice(0, 60);
       const prompt = `A household's kitchen stock update, British English.${names.length ? ` Items: ${names.join(", ")}.` : ""}`;
@@ -229,6 +242,11 @@ export function createApp(deps: Deps & { matcher: Matcher }, webDir?: string) {
       return c.json<Transcript>({ text: /[\p{L}\p{N}]/u.test(heard) ? heard : "" });
     })
     .post("/voice", async (c) => c.json(await startDraft(deps, (await body(c, text)).text)))
+    .post("/receipt", async (c) => {
+      const mime = mediaType(c);
+      if (!IMAGE_TYPES.includes(mime)) throw new FlowError("That photo isn't in a format Cupboard can read.");
+      return c.json(await startReceiptDraft(deps, { mime, data: await upload(c, "photo") }));
+    })
     .post("/voice/:id/correct", async (c) => {
       const input = await body(
         c,

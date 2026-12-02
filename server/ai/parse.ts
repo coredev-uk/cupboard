@@ -112,6 +112,47 @@ export async function parseUpdate(ai: Ai, context: ParseContext, text: string): 
   return value;
 }
 
+export const receiptSchema = parseSchema.extend({ shop: z.string(), summary: z.string() });
+export type ReceiptResult = z.infer<typeof receiptSchema>;
+
+const RECEIPT = `This time there is no speech: the user sends a photo of a shop receipt for what they just
+bought, and you turn it into the same changes.
+- Every food and drink line, and kitchen consumables (foil, bin bags, washing-up liquid: household),
+  is an item at level plenty: an "update" when it is already on the list (same food), else an "add".
+- Receipt lines are abbreviated ("TSCO CHKN THGHS 1KG", "ALL BTR CRSNT"): expand them into the short
+  generic names above, naming the food rather than the product ("LURPAK SPREADBL" is butter).
+- Skip anything that isn't kept in the kitchen: carrier bags and bags for life, deposits,
+  discounts and savings, loyalty-card lines, totals, payment and VAT lines. A line bought more
+  than once is still one item.
+- Brands: keep a maker's brand printed on the line ("HEINZ", "LURPAK") and a named range ("FINEST",
+  "TASTE THE DIFFERENCE": the shop's range, e.g. "Tesco Finest"). A line that only carries the
+  shop's own name ("TESCO", "TSCO", "SAINSBURY'S") is its plain own brand: brand null. The one
+  exception is a shop that only sells its own products (M&S, Aldi, Lidl), where every line gets
+  the shop as brand. Keep an item's existing brand when the line doesn't name another.
+- Receipts carry no use-by dates: useBy null, dateKind by the kind of food.
+- Lines you can't read or place go in "unclear", quoted as printed.
+- preferences: always empty.
+- shop: the shop's name as on the receipt, without the store type ("Tesco", not "Tesco Express").
+- summary: the shop and the date printed on the receipt, e.g. "Tesco, 1 Dec".`;
+
+/** A receipt photo, read into changes like a spoken update. */
+export async function parseReceipt(
+  ai: Ai,
+  context: ParseContext,
+  image: { mime: string; data: Uint8Array },
+): Promise<ReceiptResult> {
+  const { value } = await ai.ask({
+    name: "receipt_update",
+    schema: receiptSchema,
+    system: `${SYSTEM}\n\n${RECEIPT}`,
+    user: `${contextBlock(context)}\n\nThe receipt is attached.`,
+    images: [image],
+    // A long shop is a lot of lines.
+    maxTokens: 12000,
+  });
+  return value;
+}
+
 /** A spoken correction to a draft: the full revised set comes back, not a delta. */
 export async function correctUpdate(
   ai: Ai,

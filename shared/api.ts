@@ -109,10 +109,18 @@ export interface PreferenceChange {
  * Draft (revised, same id); send the draft's changes and preferences as edited, so the correction
  * keeps the hand edits (without them the server corrects the draft as it last returned it).
  * POST /api/voice/:id/apply DraftApply → { items: Item[] } (the whole stock after applying).
+ * POST /api/receipt, a photo of a shop receipt as the body with its type as Content-Type
+ * (image/jpeg, image/png or image/webp; at most 10 MB) → Draft: what was bought, set to plenty and
+ * merged into the stock, to check, correct and apply like a spoken update.
  */
 export interface Draft {
   id: number;
-  /** Everything said so far, the original then each correction. */
+  /** Where the update came from: something said or typed, or a receipt photo. */
+  source: "speech" | "receipt";
+  /**
+   * Speech: everything said so far, the original then each correction. Receipt: a one-line
+   * description of the receipt, then each correction.
+   */
   transcript: string[];
   changes: StockChange[];
   preferences: PreferenceChange[];

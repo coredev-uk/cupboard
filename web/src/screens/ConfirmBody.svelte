@@ -92,10 +92,16 @@
   <PageHeader title="Check this" lead="Here is what Cupboard understood. Nothing changes until you apply." />
 
   <div class="split">
-  <section class="plate a-heard p-3.5" aria-label="What you said">
+  <section class="plate a-heard p-3.5" aria-label={draft.source === "receipt" ? "The receipt" : "What you said"}>
     {#each draft.transcript as line, index (index)}
       <p class="{index === 0 ? 'text-[1.0625rem]' : 't-meta mt-2'}">
-        {#if index > 0}<span class="font-bold">You added:</span>{/if} “{line}”
+        {#if index > 0}
+          <span class="font-bold">You added:</span> “{line}”
+        {:else if draft.source === "receipt"}
+          <span class="font-bold">From a receipt:</span> {line}
+        {:else}
+          “{line}”
+        {/if}
       </p>
     {/each}
   </section>
