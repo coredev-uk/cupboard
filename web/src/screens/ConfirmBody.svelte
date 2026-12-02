@@ -7,7 +7,7 @@
   import LevelTag from "../components/LevelTag.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import { api, errorMessage } from "../lib/api";
-  import { categoryLabel, LOCATION_LABEL, useByInfo } from "../lib/format";
+  import { categoryLabel, DATE_KIND_LABEL, LOCATION_LABEL, useByInfo } from "../lib/format";
   import { navigate } from "../lib/router.svelte";
   import { drafts, showNotice } from "../lib/store.svelte";
 
@@ -128,6 +128,7 @@
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="tag {ACTION_TONE[change.action]}">{ACTION_LABEL[change.action]}</span>
                   <span class="text-[1.0625rem] leading-snug font-bold {change.action === 'remove' || dropped ? 'line-through' : ''}">{change.name}</span>
+                  {#if change.brand}<span class="t-meta">{change.brand}</span>{/if}
                 </div>
               </div>
               {#if dropped}<span class="t-label shrink-0 pt-0.5">Left out</span>{/if}
@@ -144,21 +145,27 @@
                     <p class="flex items-center gap-2"><LevelTag level={change.level} /> <span class="t-meta">stays the same</span></p>
                   {/if}
                   {#if change.before.name !== change.name}<p class="t-meta">Renamed from {change.before.name}</p>{/if}
+                  {#if (change.before.brand ?? null) !== change.brand}
+                    <p class="t-meta">Brand: {change.before.brand ?? "any"} → {change.brand ?? "any"}</p>
+                  {/if}
                   {#if change.before.location !== change.location}
                     <p class="t-meta">Moves from {LOCATION_LABEL[change.before.location].toLowerCase()} to {LOCATION_LABEL[change.location].toLowerCase()}</p>
                   {/if}
                   {#if change.before.category !== change.category}
                     <p class="t-meta">Category: {categoryLabel(change.before.category)} → {categoryLabel(change.category)}</p>
                   {/if}
-                  {#if change.before.useBy !== change.useBy}
-                    <p class="t-meta">Use by {useByText(change.before.useBy)} → {useByText(change.useBy)}</p>
+                  {#if change.before.useBy !== change.useBy || change.before.dateKind !== change.dateKind}
+                    <p class="t-meta">
+                      {DATE_KIND_LABEL[change.before.dateKind]} {useByText(change.before.useBy)} → {DATE_KIND_LABEL[change.dateKind]}
+                      {useByText(change.useBy)}
+                    </p>
                   {/if}
                 {:else}
                   <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <LevelTag level={change.level} />
                     <span class="t-meta">{LOCATION_LABEL[change.location]} · {categoryLabel(change.category)}</span>
                   </p>
-                  {#if change.useBy}<p class="t-meta">Use by {useByText(change.useBy)}</p>{/if}
+                  {#if change.useBy}<p class="t-meta">{DATE_KIND_LABEL[change.dateKind]} {useByText(change.useBy)}</p>{/if}
                 {/if}
               {/if}
             </div>
@@ -171,6 +178,8 @@
                   bind:location={change.location}
                   bind:level={change.level}
                   bind:useBy={change.useBy}
+                  bind:dateKind={change.dateKind}
+                  bind:brand={change.brand}
                   disabled={applying}
                   idPrefix="c-{change.key}"
                 />

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   CATEGORIES,
+  DATE_KINDS,
   LEVELS,
   LOCATIONS,
   PREFERENCE_KINDS,
@@ -21,6 +22,8 @@ export const parseSchema = z.object({
       location: z.enum(LOCATIONS),
       level: z.enum(LEVELS),
       useBy: z.string().nullable(),
+      dateKind: z.enum(DATE_KINDS),
+      brand: z.string().nullable(),
     }),
   ),
   preferences: z.array(
@@ -51,6 +54,13 @@ Use-by dates are for fridge items only, as YYYY-MM-DD. Resolve relative dates ("
 "tomorrow", "the 12th") against today's date given below; a weekday means the next one on or after
 today. Freezer and cupboard items always have useBy null.
 
+Every item also has a dateKind, what its date means on a UK label, even when it has no date:
+- use-by: a safety date. Raw meat and fish, sausages and bacon, milk and cream, soft cheese,
+  yoghurt, fresh pasta, cooked leftovers and ready meals.
+- best-before: a quality date. Fruit and veg, salad, bread, hard cheese, butter, eggs, jars,
+  sauces, and everything frozen or in the cupboard.
+If the user says which ("best before Friday"), follow them.
+
 Rules:
 - Merge, never duplicate: when the user mentions something already on the list, return an "update"
   with that item's itemId (same food, even if worded differently: "chicken thighs" and "the
@@ -58,7 +68,10 @@ Rules:
 - "out of milk" is an update to gone, not a removal. "remove" (with itemId) is only for when the user
   says to stop tracking something or it was a mistake.
 - Keep names short and generic, lower case except proper nouns: "chickpeas", "basmati rice",
-  "chicken thighs", "cheddar". No quantities in names.
+  "chicken thighs", "cheddar". No quantities and no brands in names.
+- Brands: when the user names one (a maker or a shop's own range: "Heinz beans", "Tesco Finest
+  sausages", "Lurpak"), put it in brand as written and keep the name generic. A brand the item
+  already has stays unless the user names a different one; return it as it is. Otherwise null.
 - Only include items the user actually mentioned. Unchanged items are left out.
 - Preferences: "I don't like olives" adds a dislike; "we always have garlic" adds a staple (assumed
   in stock, never bought); other lasting cooking notes ("no spicy food on weeknights") are notes.
@@ -79,7 +92,7 @@ function contextBlock({ today, weekday, items, preferences }: ParseContext): str
     ? items
         .map(
           (item) =>
-            `- id ${item.id}: ${item.name} (${item.location}, ${item.category}, ${item.level}${item.useBy ? `, use by ${item.useBy}` : ""})`,
+            `- id ${item.id}: ${item.name}${item.brand ? ` [brand: ${item.brand}]` : ""} (${item.location}, ${item.category}, ${item.level}, ${item.dateKind}${item.useBy ? ` ${item.useBy}` : ""})`,
         )
         .join("\n")
     : "(empty)";
@@ -109,15 +122,19 @@ export async function correctUpdate(
 ): Promise<ParseResult> {
   const proposed = JSON.stringify(
     {
-      changes: current.changes.map(({ action, itemId, name, category, location, level, useBy }) => ({
-        action,
-        itemId,
-        name,
-        category,
-        location,
-        level,
-        useBy,
-      })),
+      changes: current.changes.map(
+        ({ action, itemId, name, category, location, level, useBy, dateKind, brand }) => ({
+          action,
+          itemId,
+          name,
+          category,
+          location,
+          level,
+          useBy,
+          dateKind,
+          brand,
+        }),
+      ),
       preferences: current.preferences.map(({ action, kind, text, preferenceId }) => ({
         action,
         kind,

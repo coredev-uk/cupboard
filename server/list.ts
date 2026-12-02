@@ -34,13 +34,14 @@ export function buildList(db: Db): ShoppingList {
   const quantities = itemListQuantities(db);
   const lines: ListLine[] = [];
 
-  const withProduct = (key: string, name: string) => {
+  const withProduct = (key: string, name: string, brand: string | null) => {
     const entry = products.get(nameKey(name));
     return {
       key,
+      brand,
       product: entry?.product ?? null,
       alternatives: entry?.alternatives ?? [],
-      searchUrl: shop.searchUrl(name),
+      searchUrl: shop.searchUrl(brand ? `${brand} ${name}` : name),
       match: entry?.product ? ("found" as const) : (entry?.match ?? "none"),
     };
   };
@@ -50,7 +51,7 @@ export function buildList(db: Db): ShoppingList {
     if (item.level === "plenty" || coveredByStaple(item.name, staples)) continue;
     stockKeys.add(nameKey(item.name));
     lines.push({
-      ...withProduct(`item:${item.id}`, item.name),
+      ...withProduct(`item:${item.id}`, item.name, item.brand),
       source: "stock",
       name: item.name,
       category: item.category,
@@ -63,7 +64,7 @@ export function buildList(db: Db): ShoppingList {
     // Already on the list from stock: one line is enough.
     if (stockKeys.has(need.name_key) || coveredByStaple(need.name, staples)) continue;
     lines.push({
-      ...withProduct(`need:${need.id}`, need.name),
+      ...withProduct(`need:${need.id}`, need.name, null),
       source: "meal",
       name: need.name,
       category: need.category as Category,
@@ -124,7 +125,8 @@ export class Matcher {
         const id = `${shop.id}:${key}`;
         if (this.queued.has(id)) continue;
         this.queued.add(id);
-        this.queue.push({ shop, key, name: line.name });
+        // The brand goes into the lookup, so it finds that brand or nothing.
+        this.queue.push({ shop, key, name: line.brand ? `${line.brand} ${line.name}` : line.name });
         setMatchState(this.db, shop.id, key, "pending");
       }
     }

@@ -44,6 +44,8 @@ Return exactly 3 ideas, different from each other in style. For each:
 - source "ai": a recipe you will write yourself; searchQuery and mealieSlug null.
 - usesItemIds: ids from the stock list that the dish uses. Build each idea around what is in stock,
   and use near-date items first (listed under "use soon").
+- Best-before dates are a guide, not a rule. An item past its best-before is still in stock and
+  usually fine: use it first, never leave it out or warn about it.
 - minutes: realistic total time. Respect the time limit when one is given.
 - toBuy: everyday ingredients the dish needs that are not in stock (or are gone) and are worth
   putting on the weekly shopping list. Never staples. Never unusual spices or one-off edge-case ingredients.
@@ -54,7 +56,7 @@ Never suggest anything containing a disliked food. Respect the household's notes
 recent meals.`;
 
 function line(item: Item): string {
-  return `- id ${item.id}: ${item.name} (${item.location}, ${item.level}${item.useBy ? `, use by ${item.useBy}` : ""})`;
+  return `- id ${item.id}: ${item.name} (${item.location}, ${item.level}${item.useBy ? `, ${item.dateKind === "use-by" ? "use by" : "best before"} ${item.useBy}` : ""})`;
 }
 
 export async function suggestIdeas(ai: Ai, context: SuggestContext): Promise<RawIdea[]> {

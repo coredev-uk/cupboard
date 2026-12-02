@@ -575,12 +575,16 @@
     text-transform: uppercase;
   }
 
-  .sticker[data-state="soon"] {
+  /* Soon and past a best-before share the caution tone: that date is a guide, so past it means
+     "use it first". Past a use-by (a safety date) is the one alarm. */
+  .sticker[data-state="soon"],
+  .sticker[data-state="past"] {
     border-color: var(--c-warn);
     background: var(--c-warn);
     color: var(--c-warn-on);
   }
-  .sticker[data-state="soon"] > span:first-child {
+  .sticker[data-state="soon"] > span:first-child,
+  .sticker[data-state="past"] > span:first-child {
     background: var(--c-warn-on);
     color: var(--c-warn);
   }

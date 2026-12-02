@@ -4,6 +4,7 @@ import { compress } from "hono/compress";
 import { z } from "zod";
 import {
   CATEGORIES,
+  DATE_KINDS,
   LEVELS,
   LOCATIONS,
   PREFERENCE_KINDS,
@@ -62,6 +63,8 @@ const itemFields = {
   location: z.enum(LOCATIONS),
   level: z.enum(LEVELS),
   useBy: isoDate.nullable().optional(),
+  dateKind: z.enum(DATE_KINDS).optional(),
+  brand: z.string().trim().max(60).nullable().optional(),
 };
 const itemCreate = z.object(itemFields);
 const itemPatch = z.object(itemFields).partial();
@@ -75,6 +78,8 @@ const stockChange = z.object({
   location: itemFields.location,
   level: itemFields.level,
   useBy: isoDate.nullable(),
+  dateKind: z.enum(DATE_KINDS),
+  brand: z.string().trim().max(60).nullable(),
 });
 const preferenceChange = z.object({
   key: z.string(),
@@ -111,6 +116,7 @@ const FIELD_NAMES: Record<string, string> = {
   location: "The place",
   level: "The level",
   useBy: "The use-by date",
+  brand: "The brand",
   text: "What you said",
   hint: "The hint",
   key: "The choice",

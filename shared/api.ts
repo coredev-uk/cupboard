@@ -24,6 +24,19 @@ export const CATEGORIES = [
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
+/**
+ * What a chilled item's date means, as UK labels put it. "use-by" is about safety (raw meat and
+ * fish, milk and cream, cooked leftovers): past it, don't eat it. "best-before" is about quality
+ * (veg, bread, hard cheese, most else): past it, it is usually fine, so use it first.
+ */
+export const DATE_KINDS = ["use-by", "best-before"] as const;
+export type DateKind = (typeof DATE_KINDS)[number];
+
+/** The kind an item gets when nothing more is known: protein and dairy are kept strict. */
+export function defaultDateKind(category: Category): DateKind {
+  return category === "protein" || category === "dairy" ? "use-by" : "best-before";
+}
+
 export interface Item {
   id: number;
   name: string;
@@ -32,6 +45,10 @@ export interface Item {
   level: Level;
   /** Only chilled food carries one. */
   useBy: string | null;
+  /** What `useBy` means; set even when there is no date, for when one is added. */
+  dateKind: DateKind;
+  /** Kept when one was named: some things are only ever bought as one brand. */
+  brand: string | null;
   updatedAt: string;
 }
 
@@ -51,6 +68,9 @@ export interface ItemCreate {
   location: Location;
   level: Level;
   useBy?: string | null;
+  /** Defaults to `defaultDateKind(category)`. */
+  dateKind?: DateKind;
+  brand?: string | null;
 }
 /** PATCH /api/items/:id → Item. DELETE /api/items/:id → { ok: true }. */
 export type ItemPatch = Partial<ItemCreate>;
@@ -71,6 +91,8 @@ export interface StockChange {
   location: Location;
   level: Level;
   useBy: string | null;
+  dateKind: DateKind;
+  brand: string | null;
 }
 
 export interface PreferenceChange {
@@ -215,6 +237,8 @@ export interface ListLine {
   key: string;
   source: "stock" | "meal";
   name: string;
+  /** The item's brand, when it has one; lookups and the search use it. */
+  brand: string | null;
   category: Category;
   quantity: number;
   /** For stock lines: low or gone. */
@@ -224,7 +248,7 @@ export interface ListLine {
   product: Product | null;
   /** Other products the lookup found, to switch to. */
   alternatives: Product[];
-  /** A search for the name on the shop's site, always available. */
+  /** A search for the brand and name on the shop's site, always available. */
   searchUrl: string;
   match: "none" | "pending" | "found" | "not-found";
 }

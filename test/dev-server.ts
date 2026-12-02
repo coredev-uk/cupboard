@@ -64,6 +64,8 @@ const ai = fakeAi({
           location: "cupboard",
           level: gone ? "gone" : "plenty",
           useBy: null,
+          dateKind: "best-before",
+          brand: null,
         };
       });
     return { value: { changes, preferences: [], unclear: said.includes("?") ? ["Couldn't tell what the question was about."] : [] } };

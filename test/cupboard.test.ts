@@ -54,24 +54,25 @@ describe("strictJsonSchema", () => {
 describe("voice updates", () => {
   test("merges into existing items, drops unknown ids and keeps dates only for the fridge", () => {
     const { db } = setup();
-    const rice = upsertItem(db, { name: "basmati rice", category: "carbs", location: "cupboard", level: "plenty" });
+    const rice = upsertItem(db, { name: "basmati rice", category: "carbs", location: "cupboard", level: "plenty", brand: "Tilda" });
     const draft = resolveChanges(db, {
       changes: [
         // The AI forgot the id, but name and place match: an update, not a duplicate.
-        { action: "add", itemId: null, name: "Basmati Rice", category: "carbs", location: "cupboard", level: "low", useBy: "2026-12-04" },
+        { action: "add", itemId: null, name: "Basmati Rice", category: "carbs", location: "cupboard", level: "low", useBy: "2026-12-04", dateKind: "best-before", brand: null },
         // An id that doesn't exist becomes an add.
-        { action: "update", itemId: 999, name: "chicken thighs", category: "protein", location: "fridge", level: "plenty", useBy: "2026-12-04" },
-        { action: "add", itemId: null, name: "milk", category: "dairy", location: "fridge", level: "plenty", useBy: "2026-02-30" },
+        { action: "update", itemId: 999, name: "chicken thighs", category: "protein", location: "fridge", level: "plenty", useBy: "2026-12-04", dateKind: "use-by", brand: null },
+        { action: "add", itemId: null, name: "milk", category: "dairy", location: "fridge", level: "plenty", useBy: "2026-02-30", dateKind: "use-by", brand: "Cravendale" },
         // Removing something that isn't there is dropped.
-        { action: "remove", itemId: 12345, name: "ghost", category: "other", location: "cupboard", level: "gone", useBy: null },
+        { action: "remove", itemId: 12345, name: "ghost", category: "other", location: "cupboard", level: "gone", useBy: null, dateKind: "best-before", brand: null },
       ],
       preferences: [{ action: "remove", kind: "dislike", text: "olives", preferenceId: null }],
       unclear: [],
     });
-    expect(draft.changes.map((c) => [c.action, c.itemId, c.useBy])).toEqual([
-      ["update", rice.id, null],
-      ["add", null, "2026-12-04"],
-      ["add", null, null],
+    expect(draft.changes.map((c) => [c.action, c.itemId, c.useBy, c.brand])).toEqual([
+      // Mentioned without its brand, the rice keeps it.
+      ["update", rice.id, null, "Tilda"],
+      ["add", null, "2026-12-04", null],
+      ["add", null, null, "Cravendale"],
     ]);
     expect(draft.changes[0]!.before?.level).toBe("plenty");
     // A removal without an id can't be applied.
@@ -83,8 +84,8 @@ describe("voice updates", () => {
       stock_update: () => ({
         value: {
           changes: [
-            { action: "add", itemId: null, name: "chickpeas", category: "tins and jars", location: "cupboard", level: "plenty", useBy: null },
-            { action: "add", itemId: null, name: "chickpea", category: "tins and jars", location: "cupboard", level: "low", useBy: null },
+            { action: "add", itemId: null, name: "chickpeas", category: "tins and jars", location: "cupboard", level: "plenty", useBy: null, dateKind: "best-before", brand: null },
+            { action: "add", itemId: null, name: "chickpea", category: "tins and jars", location: "cupboard", level: "low", useBy: null, dateKind: "best-before", brand: null },
           ],
           preferences: [{ action: "add", kind: "dislike", text: "olives", preferenceId: null }],
           unclear: [],
@@ -96,6 +97,14 @@ describe("voice updates", () => {
     expect(items.map((item) => [item.name, item.level])).toEqual([["chickpea", "low"]]);
     expect(() => applyDraft(deps, draft.id, draft)).toThrow("expired");
     expect(db.query("SELECT kind, text FROM preferences").all()).toEqual([{ kind: "dislike", text: "olives" }]);
+  });
+
+  test("an item's date kind comes from what was said, else from its category", () => {
+    const { db } = setup();
+    const bacon = upsertItem(db, { name: "back bacon", category: "protein", location: "fridge", level: "plenty" });
+    const onions = upsertItem(db, { name: "spring onions", category: "veg", location: "fridge", level: "plenty" });
+    const cheddar = upsertItem(db, { name: "cheddar", category: "dairy", location: "fridge", level: "low", dateKind: "best-before" });
+    expect([bacon.dateKind, onions.dateKind, cheddar.dateKind]).toEqual(["use-by", "best-before", "best-before"]);
   });
 });
 
@@ -191,6 +200,18 @@ describe("shopping list (Tesco)", () => {
     expect(line.alternatives.map((product) => product.shopProductId)).toEqual(["333"]);
   });
 
+  test("a branded item is looked up and searched for with its brand", async () => {
+    const { db, deps, ai } = setup({ shop_products: () => ({ value: { products: [] } }) });
+    upsertItem(db, { name: "baked beans", category: "tins and jars", location: "cupboard", level: "low", brand: "Heinz" });
+    const matcher = new Matcher(db, deps.ai);
+    matcher.enqueue();
+    await matcher.idle();
+    const line = lines(buildList(db))[0]!;
+    expect(line.brand).toBe("Heinz");
+    expect(line.searchUrl).toBe("https://www.tesco.com/groceries/en-GB/search?query=Heinz%20baked%20beans");
+    expect(ai.calls[0]!.user).toContain("Item: Heinz baked beans");
+  });
+
   test("a lookup that finds nothing, or fails, marks the line not found", async () => {
     const { db, deps } = setup({
       shop_products: (options) => {
@@ -284,6 +305,17 @@ describe("suggestions", () => {
     mightNeed: ["sumac", "salt"],
     toBuy: [{ name: "red onions", category: "veg" }, { name: "salt", category: "other" }],
     ...overrides,
+  });
+
+  test("past a use-by an item is left out of the ideas; past a best-before it's used first", async () => {
+    const { db, deps, ai } = setup({ meal_ideas: () => ({ value: { ideas: [idea({})] } }) });
+    const past = "2020-01-01";
+    upsertItem(db, { name: "chicken thighs", category: "protein", location: "fridge", level: "plenty", useBy: past });
+    upsertItem(db, { name: "spring onions", category: "veg", location: "fridge", level: "plenty", useBy: past });
+    await suggest(deps, null);
+    const prompt = ai.calls[0]!.user;
+    expect(prompt).not.toContain("chicken thighs");
+    expect(prompt).toContain(`spring onions (fridge, plenty, best before ${past})`);
   });
 
   test("unknown Mealie slugs and web ideas without a real page become recipes Cupboard writes", async () => {

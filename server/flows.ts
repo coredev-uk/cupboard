@@ -67,6 +67,11 @@ export function useSoon(items: Item[], todayDate: string): Item[] {
   );
 }
 
+/** Past a use-by date (a safety date) an item isn't food any more, whatever its level says. */
+export function pastUseBy(item: Item, todayDate: string): boolean {
+  return item.dateKind === "use-by" && item.useBy !== null && daysBetween(todayDate, item.useBy) < 0;
+}
+
 // ── Voice updates ────────────────────────────────────────────────────────────────────────────
 
 function parseContext({ db, config }: Deps) {
@@ -105,6 +110,9 @@ export function resolveChanges(db: Db, result: ParseResult): Omit<Draft, "id" | 
       location: raw.location,
       level: raw.level,
       useBy,
+      dateKind: raw.dateKind,
+      // A brand the item already has survives a mention that leaves it out.
+      brand: raw.brand?.trim() || before?.brand || null,
     });
   });
   const preferences: PreferenceChange[] = result.preferences
@@ -160,6 +168,8 @@ export function applyDraft(
         location: change.location,
         level: change.level,
         useBy: change.useBy,
+        dateKind: change.dateKind,
+        brand: change.brand,
       };
       if (change.action === "remove") {
         if (change.itemId !== null) deleteItem(db, change.itemId);
@@ -186,7 +196,8 @@ export async function suggest(deps: Deps, hint: string | null): Promise<Suggesti
   const type = dayType(config.timeZone);
   const maxMinutes = type === "weeknight" ? settings.weeknightMinutes : settings.weekendMinutes;
   const todayDate = today(config.timeZone);
-  const items = listItems(db);
+  // Past a best-before is still food (use it first); past a use-by is left out of the ideas.
+  const items = listItems(db).filter((item) => !pastUseBy(item, todayDate));
   const preferences = listPreferences(db);
   const staples = preferences.filter((p) => p.kind === "staple").map((p) => p.text);
   // Picking needs Mealie anyway, so an unreachable Mealie fails here rather than after a choice.
