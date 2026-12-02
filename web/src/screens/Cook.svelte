@@ -185,6 +185,7 @@
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="tag tag-plain">{SOURCE_LABEL[idea.source]}</span>
                   <span class="tag tag-plain">{idea.minutes} min</span>
+                  {#if idea.servings}<span class="tag tag-plain">Serves {idea.servings}</span>{/if}
                 </div>
                 <h3 class="mt-2 text-[1.1875rem] leading-tight font-bold">{idea.title}</h3>
                 <p class="mt-1.5 text-[0.9375rem]">{idea.summary}</p>

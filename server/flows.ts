@@ -72,6 +72,20 @@ export function pastUseBy(item: Item, todayDate: string): boolean {
   return item.dateKind === "use-by" && item.useBy !== null && daysBetween(todayDate, item.useBy) < 0;
 }
 
+/**
+ * The main ingredients no stock item covers, staples aside. Covered works both ways round, word
+ * by word: "sausages" is covered by "pork sausages", and "baked beans" by "beans"; "pork mince" is
+ * not covered by "pork sausages".
+ */
+export function missingIngredients(ingredients: string[], items: Item[], staples: string[]): string[] {
+  const have = items.filter((item) => item.level !== "gone").map((item) => ` ${nameKey(item.name)} `);
+  return ingredients.filter((ingredient) => {
+    const key = ` ${nameKey(ingredient)} `;
+    if (key.trim() === "" || coveredByStaple(ingredient, staples)) return false;
+    return !have.some((name) => name.includes(key) || key.includes(name));
+  });
+}
+
 // ── Voice updates ────────────────────────────────────────────────────────────────────────────
 
 function parseContext({ db, config }: Deps) {
@@ -284,11 +298,18 @@ export async function suggest(deps: Deps, hint: string | null): Promise<Suggesti
         source,
         summary: idea.summary,
         minutes: idea.minutes,
+        servings: Math.min(12, Math.max(1, idea.servings)),
         uses: idea.usesItemIds
           .map((id) => byId.get(id))
           .filter((item): item is Item => item !== undefined)
           .map((item) => ({ itemId: item.id, name: item.name })),
-        mightNeed: idea.mightNeed.filter((name) => !coveredByStaple(name, staples)),
+        // What the dish needs and stock doesn't have is always said, whether or not the AI did.
+        mightNeed: [
+          ...idea.mightNeed,
+          ...missingIngredients(idea.mainIngredients, items, staples).filter(
+            (missing) => !idea.mightNeed.some((noted) => nameKey(noted) === nameKey(missing)),
+          ),
+        ].filter((name) => !coveredByStaple(name, staples)),
         toBuy: idea.toBuy.filter((need) => !coveredByStaple(need.name, staples)),
         mealieSlug: source === "mealie" ? idea.mealieSlug : null,
         url,
@@ -329,6 +350,8 @@ export async function pick(deps: Deps, suggestionsId: number, key: string): Prom
         title: idea.title,
         summary: idea.summary,
         minutes: idea.minutes,
+        // Suggestions saved before servings existed are for the old default of 2.
+        servings: idea.servings ?? 2,
         uses: idea.uses.map((use) => use.name),
         mightNeed: idea.mightNeed,
       });

@@ -364,10 +364,38 @@ describe("suggestions", () => {
     searchQuery: null,
     summary: "Uses the chicken before Friday.",
     minutes: 40,
+    servings: 2,
+    mainIngredients: [],
     usesItemIds: [],
     mightNeed: ["sumac", "salt"],
     toBuy: [{ name: "red onions", category: "veg" }, { name: "salt", category: "other" }],
     ...overrides,
+  });
+
+  test("an idea says what it needs that stock doesn't have, even when the AI left it out", async () => {
+    const { db, deps } = setup({
+      meal_ideas: () => ({
+        value: {
+          ideas: [
+            idea({
+              title: "Pork noodle stir-fry",
+              servings: 1,
+              mainIngredients: ["pork mince", "noodles", "spring onions", "salt"],
+              mightNeed: [],
+              toBuy: [],
+            }),
+          ],
+        },
+      }),
+    });
+    upsertItem(db, { name: "pork sausages", category: "protein", location: "fridge", level: "plenty" });
+    upsertItem(db, { name: "spring onions", category: "veg", location: "fridge", level: "plenty" });
+    upsertItem(db, { name: "dried noodles", category: "carbs", location: "cupboard", level: "gone" });
+    addPreference(db, "staple", "salt");
+    const [result] = (await suggest(deps, "something for 1")).ideas;
+    // Sausages aren't mince, and gone isn't in stock; the salt is a staple.
+    expect(result!.mightNeed).toEqual(["pork mince", "noodles"]);
+    expect(result!.servings).toBe(1);
   });
 
   test("past a use-by an item is left out of the ideas; past a best-before it's used first", async () => {
