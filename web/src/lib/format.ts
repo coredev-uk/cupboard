@@ -1,4 +1,4 @@
-import type { Category, Level, Location } from "@shared/api";
+import type { Category, DateKind, Level, Location } from "@shared/api";
 
 const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 
@@ -30,12 +30,18 @@ function dayNumber(iso: string): number {
   return Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1) / DAY;
 }
 
-export type UseByState = "over" | "soon" | "later";
+/**
+ * Past a best-before is "past" (use it first, shown as calmly as "soon"); past a use-by is "over"
+ * (a safety date, shown as an alert).
+ */
+export type UseByState = "over" | "past" | "soon" | "later";
+
+export const DATE_KIND_LABEL: Record<DateKind, string> = { "use-by": "Use by", "best-before": "Best before" };
 
 export interface UseByInfo {
   /** "Fri 4 Dec" */
   date: string;
-  /** "today", "tomorrow", "in 3 days", "2 days over" */
+  /** "today", "tomorrow", "in 3 days", "2 days past", "2 days over" */
   relative: string;
   state: UseByState;
   days: number;
@@ -43,14 +49,14 @@ export interface UseByInfo {
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
-export function useByInfo(useBy: string, today: string, soonDays: number): UseByInfo {
+export function useByInfo(useBy: string, today: string, soonDays: number, kind: DateKind = "best-before"): UseByInfo {
   const days = dayNumber(useBy) - dayNumber(today);
+  const strict = kind === "use-by";
   let relative: string;
   if (days === 0) relative = "today";
   else if (days === 1) relative = "tomorrow";
   else if (days > 1) relative = `in ${days} days`;
-  else if (days === -1) relative = "1 day over";
-  else relative = `${-days} days over`;
-  const state: UseByState = days < 0 ? "over" : days <= soonDays ? "soon" : "later";
+  else relative = `${-days} ${days === -1 ? "day" : "days"} ${strict ? "over" : "past"}`;
+  const state: UseByState = days < 0 ? (strict ? "over" : "past") : days <= soonDays ? "soon" : "later";
   return { date: dateFormat.format(new Date(dayNumber(useBy) * DAY)), relative, state, days };
 }

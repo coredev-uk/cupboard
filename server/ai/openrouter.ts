@@ -31,6 +31,8 @@ export interface AskOptions<T extends z.ZodType> {
   system: string;
   user: string;
   web?: WebSearch;
+  /** Pictures sent with the user message (a receipt photo). */
+  images?: { mime: string; data: Uint8Array }[];
   /** Reasoning-free answers are what these calls want; keep them short. */
   maxTokens?: number;
 }
@@ -109,15 +111,24 @@ interface ChatResponse {
 export function createOpenRouter(config: Config["openRouter"]): Ai {
   return {
     model: config.model,
-    async ask({ name, schema, system, user, web, maxTokens = 4000 }) {
+    async ask({ name, schema, system, user, web, images, maxTokens = 4000 }) {
       if (!config.apiKey) {
         throw new AiError("OPENROUTER_API_KEY is not set, so Cupboard can't reach the AI.", 503);
       }
+      const userContent = images?.length
+        ? [
+            { type: "text", text: user },
+            ...images.map(({ mime, data }) => ({
+              type: "image_url",
+              image_url: { url: `data:${mime};base64,${Buffer.from(data).toString("base64")}` },
+            })),
+          ]
+        : user;
       const body: Record<string, unknown> = {
         model: config.model,
         messages: [
           { role: "system", content: system },
-          { role: "user", content: user },
+          { role: "user", content: userContent },
         ],
         max_tokens: maxTokens,
         response_format: {

@@ -88,6 +88,16 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (shop, name_key)
   );
   `,
+  // What each item's date means (use-by: safety, best-before: quality), with existing items given
+  // the default for their category; the brand, when one was named; and where a draft came from.
+  `
+  ALTER TABLE items ADD COLUMN date_kind TEXT NOT NULL DEFAULT 'best-before'
+    CHECK (date_kind IN ('use-by', 'best-before'));
+  UPDATE items SET date_kind = 'use-by' WHERE category IN ('protein', 'dairy');
+  ALTER TABLE items ADD COLUMN brand TEXT;
+  ALTER TABLE drafts ADD COLUMN source TEXT NOT NULL DEFAULT 'speech'
+    CHECK (source IN ('speech', 'receipt'));
+  `,
 ];
 
 export type Db = Database;

@@ -37,6 +37,7 @@ export async function webLookup(
     system: `You match a shopping-list item to ${shop.name} (${shop.domain}) grocery products for a UK household.
 From the search results only, list up to 4 ${shop.name} product pages that fit the item, best match first:
 an ordinary pack size for a household, own-brand or mainstream unless the item names a brand.
+When the item names a brand, only that brand's products fit; if the shop doesn't sell it, list none.
 Give each page's URL exactly as in the results, its product title, and its price in pence when the
 result shows one (£1.25 → 125), else null. Never invent a URL or a price.`,
     user: `Item: ${name}

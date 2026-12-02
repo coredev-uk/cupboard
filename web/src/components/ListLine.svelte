@@ -78,7 +78,9 @@
     </label>
 
     <div class="l-info min-w-0">
-      <p class="text-[1.0625rem] leading-snug font-bold {ticked ? 'text-ink2 line-through' : ''}">{line.name}</p>
+      <p class="text-[1.0625rem] leading-snug font-bold {ticked ? 'text-ink2 line-through' : ''}">
+        {line.name}{#if line.brand}<span class="t-meta font-normal"> · {line.brand}</span>{/if}
+      </p>
       <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
         {#if line.source === "stock" && line.level}
           <LevelTag level={line.level} />

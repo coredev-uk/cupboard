@@ -1,18 +1,20 @@
-import type {
-  Category,
-  Draft,
-  Idea,
-  IdeaUse,
-  Item,
-  ItemCreate,
-  Level,
-  Location,
-  Meal,
-  Preference,
-  PreferenceKind,
-  Product,
-  SettingsValues,
-  Suggestions,
+import {
+  defaultDateKind,
+  type Category,
+  type DateKind,
+  type Draft,
+  type Idea,
+  type IdeaUse,
+  type Item,
+  type ItemCreate,
+  type Level,
+  type Location,
+  type Meal,
+  type Preference,
+  type PreferenceKind,
+  type Product,
+  type SettingsValues,
+  type Suggestions,
 } from "../shared/api.ts";
 import type { Db } from "./db.ts";
 import { nameKey } from "./names.ts";
@@ -29,6 +31,8 @@ interface ItemRow {
   location: string;
   level: string;
   use_by: string | null;
+  date_kind: string;
+  brand: string | null;
   list_quantity: number;
   updated_at: string;
 }
@@ -40,6 +44,8 @@ const toItem = (row: ItemRow): Item => ({
   location: row.location as Location,
   level: row.level as Level,
   useBy: row.use_by,
+  dateKind: row.date_kind as DateKind,
+  brand: row.brand,
   updatedAt: row.updated_at,
 });
 
@@ -73,9 +79,12 @@ export function upsertItem(db: Db, input: ItemCreate): Item {
   const existing = findItemByName(db, input.name, input.location);
   if (existing) return updateItem(db, existing.id, input)!;
   const row = db
-    .query<ItemRow, [string, string, string, string, string, string | null, string]>(
-      `INSERT INTO items (name, name_key, category, location, level, use_by, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+    .query<
+      ItemRow,
+      [string, string, string, string, string, string | null, string, string | null, string]
+    >(
+      `INSERT INTO items (name, name_key, category, location, level, use_by, date_kind, brand, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
     )
     .get(
       input.name.trim(),
@@ -84,6 +93,8 @@ export function upsertItem(db: Db, input: ItemCreate): Item {
       input.location,
       input.level,
       useByFor(input.location, input.useBy),
+      input.dateKind ?? defaultDateKind(input.category),
+      input.brand?.trim() || null,
       now(),
     );
   return toItem(row!);
@@ -102,6 +113,9 @@ export function updateItem(db: Db, id: number, patch: Partial<ItemCreate>): Item
     location: patch.location ?? current.location,
     level: patch.level ?? current.level,
     useBy: patch.useBy === undefined ? current.useBy : patch.useBy,
+    dateKind: patch.dateKind ?? current.dateKind,
+    // Saying the item again without its brand keeps the brand; an empty one clears it.
+    brand: patch.brand === undefined ? current.brand : patch.brand?.trim() || null,
   };
   const clash = findItemByName(db, next.name, next.location);
   if (clash && clash.id !== id) db.query("DELETE FROM items WHERE id = ?").run(clash.id);
@@ -110,10 +124,22 @@ export function updateItem(db: Db, id: number, patch: Partial<ItemCreate>): Item
   const row = db
     .query<
       ItemRow,
-      [string, string, string, string, string, string | null, number | null, string, number]
+      [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string | null,
+        string,
+        string | null,
+        number | null,
+        string,
+        number,
+      ]
     >(
       `UPDATE items SET name = ?, name_key = ?, category = ?, location = ?, level = ?, use_by = ?,
-         list_quantity = COALESCE(?, list_quantity), updated_at = ?
+         date_kind = ?, brand = ?, list_quantity = COALESCE(?, list_quantity), updated_at = ?
        WHERE id = ? RETURNING *`,
     )
     .get(
@@ -123,6 +149,8 @@ export function updateItem(db: Db, id: number, patch: Partial<ItemCreate>): Item
       next.location,
       next.level,
       useByFor(next.location, next.useBy),
+      next.dateKind,
+      next.brand,
       resetQuantity,
       now(),
       id,
@@ -192,6 +220,7 @@ export function updateSettings(db: Db, patch: Partial<SettingsValues>): Settings
 
 interface DraftRow {
   id: number;
+  source: string;
   transcript: string;
   changes: string;
   preferences: string;
@@ -212,11 +241,11 @@ export function saveDraft(db: Db, draft: Omit<Draft, "id"> & { id?: number }): D
     return { ...draft, id: draft.id };
   }
   const row = db
-    .query<{ id: number }, [string, string, string, string, string]>(
-      `INSERT INTO drafts (transcript, changes, preferences, unclear, created_at)
-       VALUES (?, ?, ?, ?, ?) RETURNING id`,
+    .query<{ id: number }, [string, string, string, string, string, string]>(
+      `INSERT INTO drafts (transcript, changes, preferences, unclear, source, created_at)
+       VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
     )
-    .get(...values, now());
+    .get(...values, draft.source, now());
   // Drafts are throwaway: keep a day's worth.
   db.query("DELETE FROM drafts WHERE created_at < ?").run(
     new Date(Date.now() - 86_400_000).toISOString(),
@@ -229,6 +258,7 @@ export function getDraft(db: Db, id: number): Draft | null {
   if (!row) return null;
   return {
     id: row.id,
+    source: row.source as Draft["source"],
     transcript: JSON.parse(row.transcript),
     changes: JSON.parse(row.changes),
     preferences: JSON.parse(row.preferences),

@@ -9,6 +9,7 @@
   import Loading from "../components/Loading.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import UseBy from "../components/UseBy.svelte";
+  import ReceiptButton from "../components/ReceiptButton.svelte";
   import VoiceBox from "../components/VoiceBox.svelte";
   import { api, errorMessage } from "../lib/api";
   import { categoryLabel, LEVEL_LABEL, LOCATION_LABEL, useByInfo } from "../lib/format";
@@ -129,12 +130,14 @@
         <span class="mt-px shrink-0 text-muted"><Icon name="chevron" size={16} /></span>
       </span>
       <span class="t-meta block">
-        {showLocation ? `${LOCATION_LABEL[item.location]} · ` : ""}{categoryLabel(item.category)}
+        {item.brand ? `${item.brand} · ` : ""}{showLocation ? `${LOCATION_LABEL[item.location]} · ` : ""}{categoryLabel(item.category)}
       </span>
 </button>
     <LevelControl value={item.level} label="Level of {item.name}" onchange={(level) => setLevel(item, level)} />
     {#if item.useBy && data && item.level !== "gone"}
-      <div class="basis-full"><UseBy useBy={item.useBy} today={data.today} soonDays={data.useSoonDays} /></div>
+      <div class="basis-full">
+        <UseBy useBy={item.useBy} dateKind={item.dateKind} today={data.today} soonDays={data.useSoonDays} />
+      </div>
     {/if}
   </li>
 {/snippet}
@@ -158,6 +161,7 @@
       {/if}
 
       <VoiceBox bind:text />
+      <ReceiptButton />
 
       {#if data && data.items.length >= 12}
         <input

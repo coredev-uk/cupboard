@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Category, Item, Level, Location } from "@shared/api";
+  import { defaultDateKind, type Category, type DateKind, type Item, type Level, type Location } from "@shared/api";
   import { api, errorMessage } from "../lib/api";
   import Button from "./Button.svelte";
   import ErrorNote from "./ErrorNote.svelte";
@@ -19,6 +19,8 @@
   let location = $state<Location>("cupboard");
   let level = $state<Level>("plenty");
   let useBy = $state<string | null>(null);
+  let dateKind = $state<DateKind>("best-before");
+  let brand = $state<string | null>(null);
 
   let busy = $state(false);
   let error = $state("");
@@ -32,6 +34,8 @@
     location = item?.location ?? "cupboard";
     level = item?.level ?? "plenty";
     useBy = item?.useBy ?? null;
+    dateKind = item?.dateKind ?? defaultDateKind(category);
+    brand = item?.brand ?? null;
     error = "";
     confirmDelete = false;
     busy = false;
@@ -55,9 +59,11 @@
           location,
           level,
           useBy: location === "fridge" ? useBy : null,
+          dateKind,
+          brand,
         });
       } else {
-        await api.createItem({ name: trimmed, category, location, level, useBy: location === "fridge" ? useBy : null });
+        await api.createItem({ name: trimmed, category, location, level, useBy: location === "fridge" ? useBy : null, dateKind, brand });
         showNotice(`Added ${trimmed}.`);
       }
       onsaved();
@@ -90,7 +96,7 @@
       save();
     }}
   >
-    <ItemFields bind:name bind:category bind:location bind:level bind:useBy disabled={busy} idPrefix="edit" />
+    <ItemFields bind:name bind:category bind:location bind:level bind:useBy bind:dateKind bind:brand disabled={busy} idPrefix="edit" />
     <ErrorNote message={error} />
     <Button type="submit" variant="primary" block {busy}>{item ? "Save" : "Add to stock"}</Button>
 

@@ -94,6 +94,7 @@ export const api = {
 
   // Voice
   voice: (text: string) => post<Draft>("/voice", { text }),
+  receipt: (photo: Blob) => post<Draft>("/receipt", photo),
   transcribe: (recording: Blob) => post<Transcript>("/transcribe", recording),
   correctVoice: (id: number, text: string, edited: DraftApply) =>
     post<Draft>(`/voice/${id}/correct`, { text, changes: edited.changes, preferences: edited.preferences }),

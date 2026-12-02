@@ -1,6 +1,15 @@
 <script lang="ts">
-  import { CATEGORIES, LOCATIONS, type Category, type Level, type Location } from "@shared/api";
-  import { categoryLabel, LOCATION_LABEL } from "../lib/format";
+  import {
+    CATEGORIES,
+    DATE_KINDS,
+    defaultDateKind,
+    LOCATIONS,
+    type Category,
+    type DateKind,
+    type Level,
+    type Location,
+  } from "@shared/api";
+  import { categoryLabel, DATE_KIND_LABEL, LOCATION_LABEL } from "../lib/format";
   import Choice from "./Choice.svelte";
   import LevelControl from "./Level.svelte";
 
@@ -10,6 +19,8 @@
     location = $bindable(),
     level = $bindable(),
     useBy = $bindable(),
+    dateKind = $bindable(),
+    brand = $bindable(),
     disabled = false,
     idPrefix,
   }: {
@@ -18,17 +29,37 @@
     location: Location;
     level: Level;
     useBy: string | null;
+    dateKind: DateKind;
+    brand: string | null;
     disabled?: boolean;
     idPrefix: string;
   } = $props();
 
   const locationOptions = LOCATIONS.map((value) => ({ value, label: LOCATION_LABEL[value] }));
+  const kindOptions = DATE_KINDS.map((value) => ({ value, label: DATE_KIND_LABEL[value] }));
+  // Changing the category picks its usual date kind, until the kind is chosen by hand.
+  let kindChosen = $state(false);
 </script>
 
 <div class="grid gap-3.5">
   <div>
     <label class="field-label" for="{idPrefix}-name">Name</label>
     <input id="{idPrefix}-name" class="field" bind:value={name} {disabled} autocomplete="off" autocapitalize="sentences" maxlength="80" data-name-field />
+  </div>
+
+  <div>
+    <label class="field-label" for="{idPrefix}-brand">Brand (only if it has to be this one)</label>
+    <input
+      id="{idPrefix}-brand"
+      class="field"
+      value={brand ?? ""}
+      {disabled}
+      autocomplete="off"
+      autocapitalize="words"
+      maxlength="60"
+      placeholder="Any"
+      oninput={(event) => (brand = event.currentTarget.value.trim() || null)}
+    />
   </div>
 
   <div>
@@ -52,7 +83,15 @@
 
   <div>
     <label class="field-label" for="{idPrefix}-category">Category</label>
-    <select id="{idPrefix}-category" class="field" bind:value={category} {disabled}>
+    <select
+      id="{idPrefix}-category"
+      class="field"
+      bind:value={category}
+      {disabled}
+      onchange={() => {
+        if (!kindChosen) dateKind = defaultDateKind(category);
+      }}
+    >
       {#each CATEGORIES as option (option)}
         <option value={option}>{categoryLabel(option)}</option>
       {/each}
@@ -61,7 +100,25 @@
 
   {#if location === "fridge"}
     <div>
-      <label class="field-label" for="{idPrefix}-useby">Use by (leave empty if it has no date)</label>
+      <span class="field-label">What the date means</span>
+      <Choice
+        value={dateKind}
+        label="What the date means"
+        options={kindOptions}
+        {disabled}
+        onchange={(next) => {
+          dateKind = next;
+          kindChosen = true;
+        }}
+      />
+      <p class="t-meta mt-1.5">
+        {dateKind === "use-by"
+          ? "A safety date, for meat, fish, milk and leftovers. Past it, it's left out of meal ideas."
+          : "A quality date. Past it, it's usually fine, so it's used first."}
+      </p>
+    </div>
+    <div>
+      <label class="field-label" for="{idPrefix}-useby">{DATE_KIND_LABEL[dateKind]} (leave empty if it has no date)</label>
       <div class="flex gap-2">
         <input
           id="{idPrefix}-useby"

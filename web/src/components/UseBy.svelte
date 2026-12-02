@@ -1,12 +1,19 @@
 <script lang="ts">
-  import { useByInfo } from "../lib/format";
+  import type { DateKind } from "@shared/api";
+  import { DATE_KIND_LABEL, useByInfo } from "../lib/format";
 
-  let { useBy, today, soonDays }: { useBy: string; today: string; soonDays: number } = $props();
+  let {
+    useBy,
+    dateKind,
+    today,
+    soonDays,
+  }: { useBy: string; dateKind: DateKind; today: string; soonDays: number } = $props();
 
-  const info = $derived(useByInfo(useBy, today, soonDays));
+  const info = $derived(useByInfo(useBy, today, soonDays, dateKind));
+  const label = $derived(DATE_KIND_LABEL[dateKind]);
 </script>
 
-<span class="sticker" data-state={info.state} role="img" aria-label="Use by {info.date}, {info.relative}">
-  <span aria-hidden="true">{info.state === "later" ? "Use by" : info.relative}</span>
+<span class="sticker" data-state={info.state} role="img" aria-label="{label} {info.date}, {info.relative}">
+  <span aria-hidden="true">{info.state === "later" ? label : info.relative}</span>
   <span aria-hidden="true">{info.date}</span>
 </span>

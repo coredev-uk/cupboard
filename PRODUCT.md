@@ -27,13 +27,13 @@ Voice-first and loose by design. Stock is three levels (plenty, low, gone), not 
 ## Operating Context
 
 - Self-hosted behind an authenticating proxy; the app has no login of its own.
-- Input is text boxes: typed, filled by a dictation keyboard, or from the mic button, which records in the browser and has the server transcribe it (OpenRouter speech-to-text). On iOS, home-screen web apps ask for the microphone again on each launch; that's WebKit's, not ours.
+- Input is text boxes: typed, filled by a dictation keyboard, or from the mic button, which records in the browser and has the server transcribe it (OpenRouter speech-to-text). A receipt photo is read into the same kind of update. On iOS, home-screen web apps ask for the microphone again on each launch; that's WebKit's, not ours.
 - AI goes through OpenRouter. A suggestion takes 5 to 20 seconds; importing a recipe into Mealie is slow too. Tesco blocks scraping, so product matching is an AI web lookup per new item, remembered per item, with manual "paste a link and price" as the fallback.
 - Screens: Stock, Confirm (a draft from speech), Cook (ideas, planned meals, after-cooking check), List (the chosen shop), Settings.
 
 ## Capabilities and Constraints
 
-- Levels: plenty, low, gone. Locations: fridge, freezer, cupboard. Use-by only on chilled items; those near their date are shown first.
+- Levels: plenty, low, gone. Locations: fridge, freezer, cupboard. Dates only on chilled items, each a use-by (safety) or a best-before (quality); those near their date are shown first. Past a best-before an item is still used first; past a use-by it is flagged and left out of meal ideas. A named brand stays with the item.
 - Low and gone items join the shopping list; gone items are hidden from suggestions.
 - Nothing personal is built in. Staples (assumed in stock, never ordered), dislikes (never suggested), notes, and the weeknight and weekend time limits are all entered in Settings; the app starts with none and no limit. They can also be spoken in the Stock box.
 - Prices are pence in the API and are estimates; the total says so and counts lines with no price.

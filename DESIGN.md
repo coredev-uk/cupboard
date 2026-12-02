@@ -160,7 +160,7 @@ components:
 
 Cupboard is set in the Meridian palette: warm enamel legends on night-slate grounds, stepped ground, plate, inset, with a 1px rule on every edge, and a single gilt accent for "here" and the one primary action. Light mode is its paper counterpart, made from the same hues darkened until text and state colours meet WCAG AA, not an inversion. The layout stays a standard mobile app (bottom tabs on phones, a left rail on iPad, grouped rows, segmented controls, a bottom sheet or dialog), so nobody has to learn it.
 
-The signature move is the use-by sticker: a small label with a tab and the weekday and date beside it. For later it reads "USE BY" in plain tones; when soon the tab says "TODAY" or "TOMORROW" in amber, and when over "2 DAYS OVER" in red. It sits on its own line under a chilled item, with the three-segment level control (Plenty, Low, Gone) above it.
+The signature move is the date sticker: a small label with a tab and the weekday and date beside it. For later it reads "USE BY" or "BEST BEFORE" in plain tones; when soon the tab says "TODAY" or "TOMORROW" in amber. Past a best-before it reads "2 DAYS PAST" in the same amber, because that date is a guide and a past one means "use this first". Past a use-by, a safety date, it reads "2 DAYS OVER" in red: the one alarm. It sits on its own line under a chilled item, with the three-segment level control (Plenty, Low, Gone) above it.
 
 Used one-handed in a bright kitchen or a dim one, and on an iPad on a stand with a hardware keyboard. It is tuned for scanning: name, level, date, in that order, with 44px targets and nothing that moves without meaning.
 

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   CATEGORIES,
+  DATE_KINDS,
   LEVELS,
   LOCATIONS,
   PREFERENCE_KINDS,
@@ -21,6 +22,8 @@ export const parseSchema = z.object({
       location: z.enum(LOCATIONS),
       level: z.enum(LEVELS),
       useBy: z.string().nullable(),
+      dateKind: z.enum(DATE_KINDS),
+      brand: z.string().nullable(),
     }),
   ),
   preferences: z.array(
@@ -51,6 +54,13 @@ Use-by dates are for fridge items only, as YYYY-MM-DD. Resolve relative dates ("
 "tomorrow", "the 12th") against today's date given below; a weekday means the next one on or after
 today. Freezer and cupboard items always have useBy null.
 
+Every item also has a dateKind, what its date means on a UK label, even when it has no date:
+- use-by: a safety date. Raw meat and fish, sausages and bacon, milk and cream, soft cheese,
+  yoghurt, fresh pasta, cooked leftovers and ready meals.
+- best-before: a quality date. Fruit and veg, salad, bread, hard cheese, butter, eggs, jars,
+  sauces, and everything frozen or in the cupboard.
+If the user says which ("best before Friday"), follow them.
+
 Rules:
 - Merge, never duplicate: when the user mentions something already on the list, return an "update"
   with that item's itemId (same food, even if worded differently: "chicken thighs" and "the
@@ -58,7 +68,10 @@ Rules:
 - "out of milk" is an update to gone, not a removal. "remove" (with itemId) is only for when the user
   says to stop tracking something or it was a mistake.
 - Keep names short and generic, lower case except proper nouns: "chickpeas", "basmati rice",
-  "chicken thighs", "cheddar". No quantities in names.
+  "chicken thighs", "cheddar". No quantities and no brands in names.
+- Brands: when the user names one (a maker or a shop's own range: "Heinz beans", "Tesco Finest
+  sausages", "Lurpak"), put it in brand as written and keep the name generic. A brand the item
+  already has stays unless the user names a different one; return it as it is. Otherwise null.
 - Only include items the user actually mentioned. Unchanged items are left out.
 - Preferences: "I don't like olives" adds a dislike; "we always have garlic" adds a staple (assumed
   in stock, never bought); other lasting cooking notes ("no spicy food on weeknights") are notes.
@@ -79,7 +92,7 @@ function contextBlock({ today, weekday, items, preferences }: ParseContext): str
     ? items
         .map(
           (item) =>
-            `- id ${item.id}: ${item.name} (${item.location}, ${item.category}, ${item.level}${item.useBy ? `, use by ${item.useBy}` : ""})`,
+            `- id ${item.id}: ${item.name}${item.brand ? ` [brand: ${item.brand}]` : ""} (${item.location}, ${item.category}, ${item.level}, ${item.dateKind}${item.useBy ? ` ${item.useBy}` : ""})`,
         )
         .join("\n")
     : "(empty)";
@@ -99,6 +112,47 @@ export async function parseUpdate(ai: Ai, context: ParseContext, text: string): 
   return value;
 }
 
+export const receiptSchema = parseSchema.extend({ shop: z.string(), summary: z.string() });
+export type ReceiptResult = z.infer<typeof receiptSchema>;
+
+const RECEIPT = `This time there is no speech: the user sends a photo of a shop receipt for what they just
+bought, and you turn it into the same changes.
+- Every food and drink line, and kitchen consumables (foil, bin bags, washing-up liquid: household),
+  is an item at level plenty: an "update" when it is already on the list (same food), else an "add".
+- Receipt lines are abbreviated ("TSCO CHKN THGHS 1KG", "ALL BTR CRSNT"): expand them into the short
+  generic names above, naming the food rather than the product ("LURPAK SPREADBL" is butter).
+- Skip anything that isn't kept in the kitchen: carrier bags and bags for life, deposits,
+  discounts and savings, loyalty-card lines, totals, payment and VAT lines. A line bought more
+  than once is still one item.
+- Brands: keep a maker's brand printed on the line ("HEINZ", "LURPAK") and a named range ("FINEST",
+  "TASTE THE DIFFERENCE": the shop's range, e.g. "Tesco Finest"). A line that only carries the
+  shop's own name ("TESCO", "TSCO", "SAINSBURY'S") is its plain own brand: brand null. The one
+  exception is a shop that only sells its own products (M&S, Aldi, Lidl), where every line gets
+  the shop as brand. Keep an item's existing brand when the line doesn't name another.
+- Receipts carry no use-by dates: useBy null, dateKind by the kind of food.
+- Lines you can't read or place go in "unclear", quoted as printed.
+- preferences: always empty.
+- shop: the shop's name as on the receipt, without the store type ("Tesco", not "Tesco Express").
+- summary: the shop and the date printed on the receipt, e.g. "Tesco, 1 Dec".`;
+
+/** A receipt photo, read into changes like a spoken update. */
+export async function parseReceipt(
+  ai: Ai,
+  context: ParseContext,
+  image: { mime: string; data: Uint8Array },
+): Promise<ReceiptResult> {
+  const { value } = await ai.ask({
+    name: "receipt_update",
+    schema: receiptSchema,
+    system: `${SYSTEM}\n\n${RECEIPT}`,
+    user: `${contextBlock(context)}\n\nThe receipt is attached.`,
+    images: [image],
+    // A long shop is a lot of lines.
+    maxTokens: 12000,
+  });
+  return value;
+}
+
 /** A spoken correction to a draft: the full revised set comes back, not a delta. */
 export async function correctUpdate(
   ai: Ai,
@@ -109,15 +163,19 @@ export async function correctUpdate(
 ): Promise<ParseResult> {
   const proposed = JSON.stringify(
     {
-      changes: current.changes.map(({ action, itemId, name, category, location, level, useBy }) => ({
-        action,
-        itemId,
-        name,
-        category,
-        location,
-        level,
-        useBy,
-      })),
+      changes: current.changes.map(
+        ({ action, itemId, name, category, location, level, useBy, dateKind, brand }) => ({
+          action,
+          itemId,
+          name,
+          category,
+          location,
+          level,
+          useBy,
+          dateKind,
+          brand,
+        }),
+      ),
       preferences: current.preferences.map(({ action, kind, text, preferenceId }) => ({
         action,
         kind,

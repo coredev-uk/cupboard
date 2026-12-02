@@ -12,7 +12,7 @@ import type {
 } from "../shared/api.ts";
 import { correctCooked, proposeCooked } from "./ai/cook.ts";
 import type { Ai } from "./ai/openrouter.ts";
-import { correctUpdate, parseUpdate, type ParseResult } from "./ai/parse.ts";
+import { correctUpdate, parseReceipt, parseUpdate, type ParseResult } from "./ai/parse.ts";
 import { findRecipePage, suggestIdeas, writeRecipe } from "./ai/suggest.ts";
 import type { Db } from "./db.ts";
 import type { Config } from "./env.ts";
@@ -67,6 +67,11 @@ export function useSoon(items: Item[], todayDate: string): Item[] {
   );
 }
 
+/** Past a use-by date (a safety date) an item isn't food any more, whatever its level says. */
+export function pastUseBy(item: Item, todayDate: string): boolean {
+  return item.dateKind === "use-by" && item.useBy !== null && daysBetween(todayDate, item.useBy) < 0;
+}
+
 // ── Voice updates ────────────────────────────────────────────────────────────────────────────
 
 function parseContext({ db, config }: Deps) {
@@ -83,7 +88,10 @@ function parseContext({ db, config }: Deps) {
  * unknown item becomes an "add"), an "add" that matches an existing item by name and place merges
  * into it, and dates that aren't real dates are cleared.
  */
-export function resolveChanges(db: Db, result: ParseResult): Omit<Draft, "id" | "transcript"> {
+export function resolveChanges(
+  db: Db,
+  result: ParseResult,
+): Omit<Draft, "id" | "source" | "transcript"> {
   const changes: StockChange[] = [];
   result.changes.forEach((raw, index) => {
     let before = raw.itemId === null ? null : getItem(db, raw.itemId);
@@ -105,6 +113,9 @@ export function resolveChanges(db: Db, result: ParseResult): Omit<Draft, "id" | 
       location: raw.location,
       level: raw.level,
       useBy,
+      dateKind: raw.dateKind,
+      // A brand the item already has survives a mention that leaves it out.
+      brand: raw.brand?.trim() || before?.brand || null,
     });
   });
   const preferences: PreferenceChange[] = result.preferences
@@ -115,7 +126,42 @@ export function resolveChanges(db: Db, result: ParseResult): Omit<Draft, "id" | 
 
 export async function startDraft(deps: Deps, text: string): Promise<Draft> {
   const result = await parseUpdate(deps.ai, parseContext(deps), text);
-  return saveDraft(deps.db, { transcript: [text], ...resolveChanges(deps.db, result) });
+  return saveDraft(deps.db, {
+    source: "speech",
+    transcript: [text],
+    ...resolveChanges(deps.db, result),
+  });
+}
+
+/** Shops that only sell their own products: there, the shop's name is the brand worth keeping. */
+const OWN_BRAND_ONLY = ["M&S", "Marks & Spencer", "Aldi", "Lidl"].map(nameKey);
+
+/**
+ * A brand that is just the shop's own name ("Tesco" on a Tesco receipt) is the shop's plain own
+ * brand, not a brand to hold the item to; named ranges ("Tesco Finest") and other makers stay.
+ */
+export function dropShopBrand(brand: string | null, shop: string): string | null {
+  const shopKey = nameKey(shop);
+  if (!brand || !shopKey || OWN_BRAND_ONLY.includes(shopKey)) return brand;
+  const brandKey = nameKey(brand);
+  return shopKey === brandKey || shopKey.startsWith(`${brandKey} `) ? null : brand;
+}
+
+/** A receipt photo becomes a draft like a spoken update, checked and applied the same way. */
+export async function startReceiptDraft(
+  deps: Deps,
+  image: { mime: string; data: Uint8Array },
+): Promise<Draft> {
+  const result = await parseReceipt(deps.ai, parseContext(deps), image);
+  if (result.changes.length === 0 && result.unclear.length === 0) {
+    throw new FlowError("Cupboard couldn't find anything bought on that photo. Try a clearer one.");
+  }
+  const changes = result.changes.map((change) => ({ ...change, brand: dropShopBrand(change.brand, result.shop) }));
+  return saveDraft(deps.db, {
+    source: "receipt",
+    transcript: [result.summary.trim() || "A receipt"],
+    ...resolveChanges(deps.db, { ...result, changes }),
+  });
 }
 
 /**
@@ -139,6 +185,7 @@ export async function correctDraft(
   );
   return saveDraft(deps.db, {
     id,
+    source: draft.source,
     transcript: [...draft.transcript, text],
     ...resolveChanges(deps.db, result),
   });
@@ -160,6 +207,8 @@ export function applyDraft(
         location: change.location,
         level: change.level,
         useBy: change.useBy,
+        dateKind: change.dateKind,
+        brand: change.brand,
       };
       if (change.action === "remove") {
         if (change.itemId !== null) deleteItem(db, change.itemId);
@@ -186,7 +235,8 @@ export async function suggest(deps: Deps, hint: string | null): Promise<Suggesti
   const type = dayType(config.timeZone);
   const maxMinutes = type === "weeknight" ? settings.weeknightMinutes : settings.weekendMinutes;
   const todayDate = today(config.timeZone);
-  const items = listItems(db);
+  // Past a best-before is still food (use it first); past a use-by is left out of the ideas.
+  const items = listItems(db).filter((item) => !pastUseBy(item, todayDate));
   const preferences = listPreferences(db);
   const staples = preferences.filter((p) => p.kind === "staple").map((p) => p.text);
   // Picking needs Mealie anyway, so an unreachable Mealie fails here rather than after a choice.
