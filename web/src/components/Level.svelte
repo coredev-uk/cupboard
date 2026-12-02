@@ -7,8 +7,16 @@
     value,
     label,
     disabled = false,
+    confirm = false,
     onchange,
-  }: { value: Level; label: string; disabled?: boolean; onchange: (level: Level) => void } = $props();
+  }: {
+    value: Level;
+    label: string;
+    disabled?: boolean;
+    /** Pressing the current level reports it too: "still right as it is". */
+    confirm?: boolean;
+    onchange: (level: Level) => void;
+  } = $props();
 </script>
 
 <div class="seg" role="group" aria-label={label} use:roving>
@@ -19,7 +27,7 @@
       aria-pressed={value === level}
       tabindex={value === level ? 0 : -1}
       {disabled}
-      onclick={() => value !== level && onchange(level)}
+      onclick={() => (confirm || value !== level) && onchange(level)}
     >
       {LEVEL_LABEL[level]}
     </button>

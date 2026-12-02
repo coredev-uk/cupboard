@@ -1,5 +1,14 @@
 <script lang="ts">
-  import { LOCATIONS, type Item, type Level, type Location, type ShoppingList, type StockResponse } from "@shared/api";
+  import {
+    CHECK_AFTER_DAYS,
+    LOCATIONS,
+    type Item,
+    type Level,
+    type Location,
+    type Meal,
+    type ShoppingList,
+    type StockResponse,
+  } from "@shared/api";
   import Button from "../components/Button.svelte";
   import ErrorNote from "../components/ErrorNote.svelte";
   import Icon from "../components/Icon.svelte";
@@ -10,7 +19,7 @@
   import ReceiptButton from "../components/ReceiptButton.svelte";
   import VoiceBox from "../components/VoiceBox.svelte";
   import { api, errorMessage } from "../lib/api";
-  import { categoryLabel, LEVEL_LABEL, LOCATION_LABEL, pounds, useByInfo } from "../lib/format";
+  import { agoLabel, categoryLabel, daysSince, dinnerLabel, LEVEL_LABEL, LOCATION_LABEL, pounds, useByInfo } from "../lib/format";
   import { roving } from "../lib/roving";
   import { drafts, showNotice } from "../lib/store.svelte";
 
@@ -41,19 +50,82 @@
     .then((next) => (list = next))
     .catch(() => {});
 
+  // An update said earlier (on this device or another, or before iOS reloaded the app) and not yet checked.
+  api.pendingDraft().then(
+    ({ draft }) => (drafts.voice = draft),
+    () => {},
+  );
+
+  // ── A planned dinner whose day has passed: did it happen? ──────────────────────────────────
+  let meals = $state<Meal[]>([]);
+  let mealsToday = $state("");
+  let mealBusy = $state<"move" | "remove" | null>(null);
+  let mealError = $state("");
+  let confirmRemoveMeal = $state(false);
+
+  api.meals().then(
+    (response) => {
+      meals = response.meals;
+      mealsToday = response.today;
+    },
+    () => {},
+  );
+
+  // Soonest day first, so the last past one is the most recent.
+  const missedMeal = $derived(meals.filter((meal) => meal.plannedFor < mealsToday).at(-1) ?? null);
+  const missedWhen = $derived.by(() => {
+    if (!missedMeal) return "";
+    const label = dinnerLabel(missedMeal.plannedFor, mealsToday);
+    return label === "Last night" ? "last night" : `on ${label}`;
+  });
+
+  async function moveMissed(meal: Meal) {
+    mealBusy = "move";
+    mealError = "";
+    try {
+      const moved = await api.moveMeal(meal.id, mealsToday);
+      meals = meals.map((m) => (m.id === moved.id ? moved : m)).sort((a, b) => a.plannedFor.localeCompare(b.plannedFor));
+      showNotice(`${meal.title} is now planned for tonight.`);
+    } catch (err) {
+      mealError = errorMessage(err);
+    } finally {
+      mealBusy = null;
+    }
+  }
+
+  async function removeMissed(meal: Meal) {
+    mealBusy = "remove";
+    mealError = "";
+    try {
+      await api.deleteMeal(meal.id);
+      meals = meals.filter((m) => m.id !== meal.id);
+      confirmRemoveMeal = false;
+      showNotice(`Took ${meal.title} off Planned.`);
+    } catch (err) {
+      mealError = errorMessage(err);
+    } finally {
+      mealBusy = null;
+    }
+  }
+
+  // ── Levels ─────────────────────────────────────────────────────────────────────────────────
   // Quick taps overlap; only the latest one may settle the row.
   const latest = new Map<number, number>();
+  // Set to gone on this visit: it stays where it was until the next one, so a tap never makes a row jump away.
+  let goneHere = $state<number[]>([]);
 
   async function setLevel(item: Item, level: Level) {
     const previous = item.level;
     const ticket = (latest.get(item.id) ?? 0) + 1;
     latest.set(item.id, ticket);
     item.level = level;
+    if (level === "gone" && !goneHere.includes(item.id)) goneHere.push(item.id);
     rowError = "";
     try {
       const saved = await api.patchItem(item.id, { level });
       if (latest.get(item.id) !== ticket) return;
       item.level = saved.level;
+      item.updatedAt = saved.updatedAt;
       showNotice(`${item.name} is now ${LEVEL_LABEL[saved.level].toLowerCase()}.`, null, {
         label: "Undo",
         run: async () => {
@@ -71,6 +143,19 @@
       const message = `${item.name} didn't change. ${errorMessage(err)}`;
       rowError = message;
       // The error box is at the top of the page; say it where you're looking too.
+      showNotice(message);
+    }
+  }
+
+  /** From "Not checked lately": the level it is at now, changed or not. */
+  async function check(item: Item, level: Level) {
+    if (level !== item.level) return setLevel(item, level);
+    rowError = "";
+    try {
+      item.updatedAt = (await api.checkItem(item.id)).updatedAt;
+    } catch (err) {
+      const message = `Couldn't mark ${item.name} as checked. ${errorMessage(err)}`;
+      rowError = message;
       showNotice(message);
     }
   }
@@ -105,12 +190,42 @@
   const useSoon = $derived(
     found.filter(isUseSoon).sort((a, b) => (a.useBy ?? "").localeCompare(b.useBy ?? "") || a.name.localeCompare(b.name)),
   );
+
+  // Gone items fold away at the end of their place; a search shows everything it finds.
+  let openGone = $state<Location[]>([]);
   const groups = $derived(
-    LOCATIONS.map((location) => ({
-      location,
-      items: visible.filter((item) => item.location === location),
-    })).filter((group) => group.items.length > 0),
+    LOCATIONS.map((location) => {
+      const items = visible.filter((item) => item.location === location);
+      const folded = (item: Item) => item.level === "gone" && !goneHere.includes(item.id) && !query.trim();
+      return {
+        location,
+        count: items.length,
+        shown: items.filter((item) => !folded(item)),
+        gone: items.filter(folded),
+      };
+    }).filter((group) => group.count > 0),
   );
+
+  function toggleGone(location: Location) {
+    openGone = openGone.includes(location) ? openGone.filter((l) => l !== location) : [...openGone, location];
+  }
+
+  // Not changed or checked for a while, oldest first; what's in Use soon is already in front of you.
+  const CHECKS_SHOWN = 5;
+  let showAllChecks = $state(false);
+  const notChecked = $derived(
+    data
+      ? found
+          .filter(
+            (item) =>
+              item.level !== "gone" &&
+              !isUseSoon(item) &&
+              daysSince(item.updatedAt, data!.today) >= CHECK_AFTER_DAYS[item.location],
+          )
+          .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
+      : [],
+  );
+  const checksShown = $derived(showAllChecks ? notChecked : notChecked.slice(0, CHECKS_SHOWN));
 
   const summary = $derived.by(() => {
     if (!data || data.items.length === 0) return null;
@@ -151,14 +266,16 @@
     ...LOCATIONS.map((value) => ({ value, label: LOCATION_LABEL[value] })),
   ];
 
-  const hasSide = $derived(!!data && data.items.length > 0 && (useSoon.length > 0 || !!listLines));
+  const hasSide = $derived(
+    !!data && data.items.length > 0 && (useSoon.length > 0 || notChecked.length > 0 || !!listLines),
+  );
 </script>
 
 {#snippet row(item: Item)}
   <li class="srow">
     <button type="button" class="srow-name" onclick={() => edit(item)}>
       <span class="srow-title" data-gone={item.level === "gone" ? "" : undefined}>
-        <span class="sr-only">Edit </span>{item.name}
+        <span class="sr-only">Edit </span><span class="cap inline-block">{item.name}</span>
       </span>
       <span class="t-meta block">
         {item.brand ? `${item.brand} · ` : ""}{categoryLabel(item.category)}
@@ -202,10 +319,33 @@
   </header>
 
   {#if drafts.voice}
-    <div class="plate mb-3 flex items-center justify-between gap-3 p-3.5" role="status">
-      <p class="text-[0.9375rem]"><span class="font-bold">An update is waiting.</span> Check it before it's lost.</p>
-      <a href="/update/{drafts.voice.id}" class="btn btn-secondary shrink-0">Review</a>
+    <div class="plate banner" role="status">
+      <p><span class="font-bold">An update is waiting.</span> Nothing changes until you check it.</p>
+      <div class="banner-actions">
+        <a href="/update/{drafts.voice.id}" class="btn btn-secondary">Review the update</a>
+      </div>
     </div>
+  {/if}
+
+  {#if missedMeal}
+    {@const meal = missedMeal}
+    <section class="plate banner" aria-labelledby="missed-meal">
+      <p id="missed-meal">Did you cook <span class="font-bold">{meal.title}</span> {missedWhen}?</p>
+      {#if confirmRemoveMeal}
+        <div class="banner-actions" role="group" aria-label="Take {meal.title} off Planned?">
+          <span class="t-meta">Take it off Planned?</span>
+          <Button variant="danger" busy={mealBusy === "remove"} onclick={() => removeMissed(meal)}>Take it off</Button>
+          <Button disabled={mealBusy !== null} onclick={() => (confirmRemoveMeal = false)}>Keep it</Button>
+        </div>
+      {:else}
+        <div class="banner-actions">
+          <a href="/cook/{meal.id}/cooked" class="btn btn-secondary">Yes, mark it cooked</a>
+          <Button variant="quiet" busy={mealBusy === "move"} disabled={mealBusy !== null} onclick={() => moveMissed(meal)}>Cooking it tonight</Button>
+          <Button variant="quiet" disabled={mealBusy !== null} onclick={() => (confirmRemoveMeal = true)}>Didn't make it</Button>
+        </div>
+      {/if}
+      {#if mealError}<div class="banner-error"><ErrorNote message={mealError} /></div>{/if}
+    </section>
   {/if}
 
   <VoiceBox bind:text />
@@ -266,13 +406,24 @@
         <div class={rowError ? "mt-3" : ""}><ErrorNote message={rowError} /></div>
 
         {#each groups as group (group.location)}
+          {@const open = openGone.includes(group.location)}
           <section class="stock-loc" aria-labelledby="loc-{group.location}">
             <h2 id="loc-{group.location}" class="t-section mb-2.5 flex items-baseline justify-between gap-3">
               {LOCATION_LABEL[group.location]}
-              <span class="t-count">{group.items.length} {group.items.length === 1 ? "item" : "items"}</span>
+              <span class="t-count">{group.count} {group.count === 1 ? "item" : "items"}</span>
             </h2>
             <ul class="plate rows m-0 list-none overflow-hidden p-0">
-              {#each group.items as item (item.id)}{@render row(item)}{/each}
+              {#each group.shown as item (item.id)}{@render row(item)}{/each}
+              {#if group.gone.length > 0}
+                <li>
+                  <button type="button" class="gone-toggle" aria-expanded={open} onclick={() => toggleGone(group.location)}>
+                    <span class="gone-chevron" class:open><Icon name="chevron" size={16} /></span>
+                    {open ? "Hide gone" : "Gone"}
+                    <span class="t-count">{group.gone.length}</span>
+                  </button>
+                </li>
+                {#if open}{#each group.gone as item (item.id)}{@render row(item)}{/each}{/if}
+              {/if}
             </ul>
           </section>
         {/each}
@@ -286,7 +437,7 @@
     </div>
 
     {#if hasSide && data}
-      <aside class="stock-side" aria-label="Use soon and the list">
+      <aside class="stock-side" aria-label="Use soon, checks and the list">
         {#if useSoon.length > 0}
           <section class="plate panel" aria-labelledby="soon">
             <h2 id="soon" class="t-section mb-2 flex items-baseline justify-between gap-3">
@@ -296,12 +447,39 @@
               {#each useSoon as item (item.id)}
                 <li class="soon-row">
                   <button type="button" class="soon-name" onclick={() => edit(item)}>
-                    <span class="sr-only">Edit </span>{item.name}
+                    <span class="sr-only">Edit </span><span class="cap inline-block">{item.name}</span>
                   </button>
                   <UseBy useBy={item.useBy!} dateKind={item.dateKind} today={data.today} soonDays={data.useSoonDays} />
                 </li>
               {/each}
             </ul>
+          </section>
+        {/if}
+
+        {#if notChecked.length > 0}
+          <section class="plate panel" aria-labelledby="not-checked">
+            <h2 id="not-checked" class="t-section flex items-baseline justify-between gap-3">
+              Not checked lately <span class="t-count">{notChecked.length}</span>
+            </h2>
+            <p class="t-meta mt-1 mb-1.5">Tap what each is at now, even if it hasn't changed.</p>
+            <ul class="m-0 list-none p-0">
+              {#each checksShown as item (item.id)}
+                <li class="check-row">
+                  <div class="check-head">
+                    <button type="button" class="soon-name" onclick={() => edit(item)}>
+                      <span class="sr-only">Edit </span><span class="cap inline-block">{item.name}</span>
+                    </button>
+                    <span class="t-count">{agoLabel(daysSince(item.updatedAt, data.today))}</span>
+                  </div>
+                  <LevelControl value={item.level} label="{item.name} now" confirm onchange={(level) => check(item, level)} />
+                </li>
+              {/each}
+            </ul>
+            {#if notChecked.length > checksShown.length}
+              <Button variant="quiet" class="mt-1 -ml-3" onclick={() => (showAllChecks = true)}>
+                Show {notChecked.length - checksShown.length} more
+              </Button>
+            {/if}
           </section>
         {/if}
 

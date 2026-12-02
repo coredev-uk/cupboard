@@ -445,6 +445,7 @@ async function cookContext(deps: Deps, mealId: number) {
     meal,
     context: {
       title: meal.title,
+      described: false,
       ingredients,
       uses: meal.uses.map((use) => use.itemId),
       items: listItems(deps.db),
@@ -485,5 +486,31 @@ export async function applyCook(deps: Deps, mealId: number, changes: LevelChange
   // Mealie's planner shows what was eaten when: cooked on another day, the entry moves there.
   const cookedOn = today(config.timeZone);
   if (meal.plannedFor !== cookedOn || !meal.mealiePlanId) await replan(deps, meal, cookedOn);
+  return listItems(db);
+}
+
+/** Something cooked that wasn't planned: only what the user said they made, and the stock. */
+function dishContext(deps: Deps, dish: string) {
+  return { title: dish, described: true, ingredients: [], uses: [], items: listItems(deps.db) };
+}
+
+export async function proposeUnplanned(deps: Deps, dish: string): Promise<CookProposal> {
+  return { mealId: null, title: dish, changes: await proposeCooked(deps.ai, dishContext(deps, dish)) };
+}
+
+export async function correctUnplanned(
+  deps: Deps,
+  dish: string,
+  current: LevelChange[],
+  text: string,
+): Promise<CookProposal> {
+  return { mealId: null, title: dish, changes: await correctCooked(deps.ai, dishContext(deps, dish), current, text) };
+}
+
+/** Only the levels change: an unplanned meal is neither kept nor sent to Mealie. */
+export function applyUnplanned({ db }: Deps, changes: LevelChange[]): Item[] {
+  db.transaction(() => {
+    for (const change of changes) updateItem(db, change.itemId, { level: change.to });
+  })();
   return listItems(db);
 }

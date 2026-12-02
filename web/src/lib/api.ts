@@ -11,6 +11,7 @@ import type {
   LevelChange,
   Meal,
   MealsResponse,
+  PendingDraft,
   PreferenceKind,
   Settings,
   SettingsValues,
@@ -91,6 +92,7 @@ export const api = {
   createItem: (item: ItemCreate) => post<Item>("/items", item),
   patchItem: (id: number, changes: ItemPatch) => patch<Item>(`/items/${id}`, changes),
   deleteItem: (id: number) => del<{ ok: true }>(`/items/${id}`),
+  checkItem: (id: number) => post<Item>(`/items/${id}/checked`),
 
   // Voice
   voice: (text: string) => post<Draft>("/voice", { text }),
@@ -99,6 +101,9 @@ export const api = {
   correctVoice: (id: number, text: string, edited: DraftApply) =>
     post<Draft>(`/voice/${id}/correct`, { text, changes: edited.changes, preferences: edited.preferences }),
   applyVoice: (id: number, apply: DraftApply) => post<{ items: Item[] }>(`/voice/${id}/apply`, apply),
+  pendingDraft: () => get<PendingDraft>("/voice"),
+  draft: (id: number) => get<Draft>(`/voice/${id}`),
+  discardDraft: (id: number) => del<{ ok: true }>(`/voice/${id}`),
 
   // Suggestions and meals
   suggest: (hint?: string) => post<Suggestions>("/suggest", hint ? { hint } : {}),
@@ -114,6 +119,10 @@ export const api = {
     post<CookProposal>(`/meals/${mealId}/cooked/correct`, { text, changes }),
   applyCooked: (mealId: number, changes: LevelChange[]) =>
     post<{ items: Item[] }>(`/meals/${mealId}/cooked/apply`, { changes }),
+  cookedDish: (dish: string) => post<CookProposal>("/cooked", { dish }),
+  correctCookedDish: (dish: string, text: string, changes: LevelChange[]) =>
+    post<CookProposal>("/cooked/correct", { dish, text, changes }),
+  applyCookedDish: (changes: LevelChange[]) => post<{ items: Item[] }>("/cooked/apply", { changes }),
 
   // Shopping list
   list: () => get<ShoppingList>("/list"),

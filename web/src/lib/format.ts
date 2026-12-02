@@ -47,6 +47,18 @@ export function planDays(today: string, current?: string): { value: string; labe
   return days.sort().map((value) => ({ value, label: dinnerLabel(value, today) }));
 }
 
+/** Whole days from a timestamp's day to `today` (both read as calendar days). */
+export function daysSince(timestamp: string, today: string): number {
+  return dayNumber(today) - dayNumber(timestamp.slice(0, 10));
+}
+
+/** A number of days, loosely: "4 days ago", "3 weeks ago", "2 months ago". */
+export function agoLabel(days: number): string {
+  if (days < 14) return days === 1 ? "yesterday" : `${days} days ago`;
+  if (days < 60) return `${Math.round(days / 7)} weeks ago`;
+  return `${Math.round(days / 30)} months ago`;
+}
+
 /**
  * Past a best-before is "past" (use it first, shown as calmly as "soon"); past a use-by is "over"
  * (a safety date, shown as an alert).

@@ -5,6 +5,8 @@ export type Route =
   | { name: "confirm"; id: number }
   | { name: "cook" }
   | { name: "cooked"; mealId: number }
+  /** Something cooked that wasn't planned, as the user described it. */
+  | { name: "made"; dish: string }
   | { name: "list" }
   | { name: "settings" }
   | { name: "missing" };
@@ -19,6 +21,14 @@ export function match(path: string): Route {
   if (update) return { name: "confirm", id: Number(update[1]) };
   const cooked = /^\/cook\/(\d+)\/cooked$/.exec(clean);
   if (cooked) return { name: "cooked", mealId: Number(cooked[1]) };
+  const made = /^\/cook\/made\/(.+)$/.exec(clean);
+  if (made) {
+    try {
+      return { name: "made", dish: decodeURIComponent(made[1]!) };
+    } catch {
+      return { name: "missing" };
+    }
+  }
   return { name: "missing" };
 }
 

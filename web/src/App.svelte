@@ -31,7 +31,7 @@
     main?.focus();
   }
 
-  const TITLES = { stock: "Stock", confirm: "Check this", cook: "Cook", cooked: "Cooked", list: "List", settings: "Settings", missing: "Not found" } as const;
+  const TITLES = { stock: "Stock", confirm: "Check this", cook: "Cook", cooked: "Cooked", made: "Cooked", list: "List", settings: "Settings", missing: "Not found" } as const;
 
   $effect(() => {
     document.title = `${TITLES[route.name]} · Cupboard`;
@@ -56,7 +56,9 @@
   {:else if route.name === "cook"}
     <Cook />
   {:else if route.name === "cooked"}
-    {#key route.mealId}<CookedCheck mealId={route.mealId} />{/key}
+    {#key route.mealId}<CookedCheck target={{ mealId: route.mealId }} />{/key}
+  {:else if route.name === "made"}
+    {#key route.dish}<CookedCheck target={{ dish: route.dish }} />{/key}
   {:else if route.name === "list"}
     <List />
   {:else if route.name === "settings"}

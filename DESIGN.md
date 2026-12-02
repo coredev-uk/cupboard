@@ -233,9 +233,11 @@ Flat by tone: the plate against the ground, hairline rules. The sheet, dialog an
 - **Date chip:** a pill: the kind in mono caps ("USE BY", "BEST BEFORE"), then how soon ("today", "2 days over") or the date. Inset when later, amber tint when soon or past a best-before, red tint past a use-by.
 - **Filters:** outlined pills with a mono count; the current one is solid ink.
 - **Tell Cupboard:** a composer panel: the label and its help on one line, then the field with the mic and Check it beside it (under it on a phone).
-- **Rows:** plates divided by soft rules; a row tints on hover.
+- **Rows:** plates divided by soft rules; a row tints on hover. Item names that head a row start with a capital (`.cap`), whatever case they were said in. Gone items fold into a "Gone" row with a count at the end of their place; one set to gone on this visit stays where it was until the next, so a tap never makes a row jump.
+- **Stock banners:** a plate above Tell Cupboard for an update waiting to be checked, and for a planned dinner whose day has passed ("Did you cook … last night?": mark it cooked, cooking it tonight, or didn't make it, which asks once).
+- **Not checked lately:** a side panel of what hasn't changed for a while (fridge 7 days, cupboard 30, freezer 60; `CHECK_AFTER_DAYS`), oldest first, five at a time, each with how long ago in mono and a level control where pressing the current level means "still right".
 - **List:** a progress panel with "2 of 5", an ink bar that fills, and the amount; lines with no product sit on a faint inset; the return prompt is a teal-tint line with a 2px teal ring.
-- **Cook:** idea cards with a mono source line, the title, minutes in mono and what they use in an inset well; Planned rows lead with a day block (mono weekday and date, teal for today).
+- **Cook:** idea cards with a mono source line, the title, minutes in mono and what they use in an inset well; Planned rows lead with a day block (mono weekday and date, teal for today). Under Planned, "Cooked something that wasn't planned?" takes the dish in words and opens the same check as a planned meal.
 - **Bottom sheet / dialog:** a sheet with 20px top corners on a phone, a centred 20px dialog from 700px.
 - **Notice, waiting, offline:** a top toast on a plate with Undo or a link; status lines with shimmer and skeleton cards for 5 to 20 second AI calls; an in-flow offline strip that never covers content.
 

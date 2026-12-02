@@ -18,12 +18,14 @@ gone (none left).
 
 interface CookContext {
   title: string;
+  /** Planned meals have a recipe; an unplanned one is only what the user said they made. */
+  described: boolean;
   ingredients: string[];
   uses: number[];
   items: Item[];
 }
 
-function prompt({ title, ingredients, uses, items }: CookContext): string {
+function prompt({ title, described, ingredients, uses, items }: CookContext): string {
   const stock = items
     .filter((item) => item.level !== "gone")
     .map(
@@ -31,9 +33,14 @@ function prompt({ title, ingredients, uses, items }: CookContext): string {
         `- id ${item.id}: ${item.name} (${item.location}, ${item.level})${uses.includes(item.id) ? " [planned for this meal]" : ""}`,
     )
     .join("\n");
-  return `Cooked: ${title}
+  const meal = described
+    ? `Not a planned meal. The user describes what they made:
+"""${title}"""
+Go by the dish and anything it names; include only stock it would plainly use.`
+    : `Cooked: ${title}
 Recipe ingredients:
-${ingredients.map((line) => `- ${line}`).join("\n") || "(not available; go by the title and the planned items)"}
+${ingredients.map((line) => `- ${line}`).join("\n") || "(not available; go by the title and the planned items)"}`;
+  return `${meal}
 
 Stock before cooking:
 ${stock || "(nothing)"}`;

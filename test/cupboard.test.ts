@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import type { Category, Draft, ShoppingList } from "../shared/api.ts";
+import type { Category, CookProposal, Draft, ShoppingList } from "../shared/api.ts";
 import { strictJsonSchema } from "../server/ai/openrouter.ts";
 import { createApp } from "../server/app.ts";
 import { openDb } from "../server/db.ts";
@@ -18,7 +18,7 @@ import {
 import { today } from "../server/time.ts";
 import { buildList, Matcher } from "../server/list.ts";
 import { coveredByStaple, nameKey } from "../server/names.ts";
-import { addMeal, addPreference, listItems, upsertItem } from "../server/store.ts";
+import { addMeal, addPreference, getItem, listItems, saveDraft, upsertItem } from "../server/store.ts";
 import { fakeAi, fakeMealie, type Handler } from "./fakes.ts";
 
 function setup(handlers: Record<string, Handler> = {}, recipes = fakeMealie()) {
@@ -545,5 +545,80 @@ describe("suggestions", () => {
     await applyCook(deps, soup.id, []);
     expect(mealie.made).toEqual(["soup"]);
     expect(plan()).toEqual([{ slug: "soup", date: today(deps.config.timeZone) }]);
+  });
+});
+
+describe("keeping stock true", () => {
+  const json = { "Content-Type": "application/json" };
+  const draftOf = (text: string) => ({ source: "speech" as const, transcript: [text], changes: [], preferences: [], unclear: [] });
+
+  test("an update waits on the server for a day, until it's applied or discarded", async () => {
+    const { db, deps } = setup();
+    const app = createApp({ ...deps, matcher: new Matcher(db, deps.ai) });
+    const stale = saveDraft(db, draftOf("yesterday's shop"));
+    db.query("UPDATE drafts SET created_at = ? WHERE id = ?").run(new Date(Date.now() - 2 * 86_400_000).toISOString(), stale.id);
+    const older = saveDraft(db, draftOf("out of milk"));
+    const newer = saveDraft(db, draftOf("two tins of chickpeas"));
+    const pending = async () => ((await (await app.request("/api/voice")).json()) as { draft: Draft | null }).draft;
+
+    expect((await pending())?.id).toBe(newer.id);
+    expect(((await (await app.request(`/api/voice/${older.id}`)).json()) as Draft).transcript).toEqual(["out of milk"]);
+    expect((await app.request(`/api/voice/${stale.id}`)).status).toBe(404);
+
+    expect((await app.request(`/api/voice/${newer.id}`, { method: "DELETE" })).status).toBe(200);
+    expect((await app.request(`/api/voice/${newer.id}`)).status).toBe(404);
+    expect((await pending())?.id).toBe(older.id);
+    applyDraft(deps, older.id, { changes: [], preferences: [] });
+    expect(await pending()).toBeNull();
+  });
+
+  test("checking an item as still right moves only when it was last checked", async () => {
+    const { db, deps } = setup();
+    const app = createApp({ ...deps, matcher: new Matcher(db, deps.ai) });
+    const rice = upsertItem(db, { name: "rice", category: "carbs", location: "cupboard", level: "low" });
+    db.query("UPDATE items SET updated_at = ? WHERE id = ?").run("2020-01-01T12:00:00.000Z", rice.id);
+
+    const response = await app.request(`/api/items/${rice.id}/checked`, { method: "POST" });
+    const checked = (await response.json()) as { level: string; updatedAt: string };
+    expect(checked.level).toBe("low");
+    expect(checked.updatedAt > "2020-01-02").toBe(true);
+    expect((await app.request("/api/items/999/checked", { method: "POST" })).status).toBe(404);
+  });
+
+  test("something cooked that wasn't planned lowers stock from what was said, and leaves Mealie alone", async () => {
+    const mealie = fakeMealie();
+    let asked = "";
+    const { db, deps } = setup(
+      {
+        cooked_levels: (options) => {
+          asked = options.user;
+          return { value: { changes: [{ itemId: chicken.id, to: "gone" }, { itemId: 999, to: "gone" }] } };
+        },
+      },
+      mealie,
+    );
+    const chicken = upsertItem(db, { name: "chicken thighs", category: "protein", location: "fridge", level: "plenty" });
+    const app = createApp({ ...deps, matcher: new Matcher(db, deps.ai) });
+
+    const proposal = (await (
+      await app.request("/api/cooked", { method: "POST", body: JSON.stringify({ dish: "a stir fry with the chicken" }), headers: json })
+    ).json()) as CookProposal;
+    expect(asked).toContain('"""a stir fry with the chicken"""');
+    // Only real items come back, with their names and current levels.
+    expect(proposal).toEqual({
+      mealId: null,
+      title: "a stir fry with the chicken",
+      changes: [{ itemId: chicken.id, name: "chicken thighs", from: "plenty", to: "gone" }],
+    });
+
+    const applied = await app.request("/api/cooked/apply", {
+      method: "POST",
+      body: JSON.stringify({ changes: proposal.changes }),
+      headers: json,
+    });
+    expect(applied.status).toBe(200);
+    expect(getItem(db, chicken.id)?.level).toBe("gone");
+    expect(mealie.made).toEqual([]);
+    expect(db.query("SELECT COUNT(*) AS n FROM meals").get()).toEqual({ n: 0 });
   });
 });

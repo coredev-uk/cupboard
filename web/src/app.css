@@ -1133,6 +1133,12 @@
 }
 
 @layer components {
+  /* Item names arrive as said ("greek yoghurt"); where one heads a row it starts with a capital.
+     ::first-letter needs a block box, so inline names also take `inline-block`. */
+  .cap::first-letter {
+    text-transform: uppercase;
+  }
+
   .skip {
     position: fixed;
     left: 1rem;

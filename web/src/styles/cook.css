@@ -17,8 +17,18 @@
   }
 
   .ask-error,
+  .ask-help,
   .hint-chips {
     grid-column: 1 / -1;
+  }
+
+  .ask-help {
+    margin-top: -0.5rem;
+  }
+
+  /* "Cooked something that wasn't planned?": the same card, inside the grid's own spacing. */
+  .ask.made {
+    margin-bottom: 0;
   }
 
   .hint-chips {
