@@ -10,6 +10,7 @@ import {
   itemListQuantities,
   listItems,
   listPreferences,
+  listSkippedItems,
   openNeeds,
   productsByKey,
   saveProduct,
@@ -32,6 +33,7 @@ export function buildList(db: Db): ShoppingList {
     .map((preference) => preference.text);
   const products = productsByKey(db, shop.id);
   const quantities = itemListQuantities(db);
+  const skipped = listSkippedItems(db);
   const lines: ListLine[] = [];
 
   const withProduct = (key: string, name: string, brand: string | null) => {
@@ -48,7 +50,7 @@ export function buildList(db: Db): ShoppingList {
 
   const stockKeys = new Set<string>();
   for (const item of listItems(db)) {
-    if (item.level === "plenty" || coveredByStaple(item.name, staples)) continue;
+    if (item.level === "plenty" || skipped.has(item.id) || coveredByStaple(item.name, staples)) continue;
     stockKeys.add(nameKey(item.name));
     lines.push({
       ...withProduct(`item:${item.id}`, item.name, item.brand),

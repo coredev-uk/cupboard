@@ -98,6 +98,12 @@ const MIGRATIONS: string[] = [
   ALTER TABLE drafts ADD COLUMN source TEXT NOT NULL DEFAULT 'speech'
     CHECK (source IN ('speech', 'receipt'));
   `,
+  // Lines taken off the shopping list without being bought. A stock item comes back once its
+  // level changes; a meal's ingredient stays off.
+  `
+  ALTER TABLE items ADD COLUMN list_skipped INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE needs ADD COLUMN skipped INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export type Db = Database;

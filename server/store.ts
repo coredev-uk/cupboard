@@ -121,6 +121,8 @@ export function updateItem(db: Db, id: number, patch: Partial<ItemCreate>): Item
   if (clash && clash.id !== id) db.query("DELETE FROM items WHERE id = ?").run(clash.id);
   // Back to plenty: the next time it's on the list, it's one again.
   const resetQuantity = next.level === "plenty" ? 1 : null;
+  // Taken off the list at one level, it comes back when the level changes.
+  const clearSkip = next.level !== current.level ? 1 : 0;
   const row = db
     .query<
       ItemRow,
@@ -134,12 +136,14 @@ export function updateItem(db: Db, id: number, patch: Partial<ItemCreate>): Item
         string,
         string | null,
         number | null,
+        number,
         string,
         number,
       ]
     >(
       `UPDATE items SET name = ?, name_key = ?, category = ?, location = ?, level = ?, use_by = ?,
-         date_kind = ?, brand = ?, list_quantity = COALESCE(?, list_quantity), updated_at = ?
+         date_kind = ?, brand = ?, list_quantity = COALESCE(?, list_quantity),
+         list_skipped = CASE WHEN ? THEN 0 ELSE list_skipped END, updated_at = ?
        WHERE id = ? RETURNING *`,
     )
     .get(
@@ -152,6 +156,7 @@ export function updateItem(db: Db, id: number, patch: Partial<ItemCreate>): Item
       next.dateKind,
       next.brand,
       resetQuantity,
+      clearSkip,
       now(),
       id,
     );
@@ -173,6 +178,18 @@ export function itemListQuantities(db: Db): Map<number, number> {
     "SELECT id, list_quantity FROM items",
   );
   return new Map(rows.all().map((row) => [row.id, row.list_quantity]));
+}
+
+/** Items taken off the shopping list without being bought. */
+export function listSkippedItems(db: Db): Set<number> {
+  const rows = db.query<{ id: number }, []>("SELECT id FROM items WHERE list_skipped = 1").all();
+  return new Set(rows.map((row) => row.id));
+}
+
+export function setItemListSkipped(db: Db, id: number, skipped: boolean): boolean {
+  return (
+    db.query("UPDATE items SET list_skipped = ? WHERE id = ?").run(skipped ? 1 : 0, id).changes > 0
+  );
 }
 
 // ── Preferences and settings ─────────────────────────────────────────────────────────────────
@@ -406,7 +423,7 @@ export function openNeeds(db: Db): NeedRow[] {
       `SELECT needs.id, needs.meal_id, needs.name, needs.name_key, needs.category, needs.quantity,
               meals.title AS meal_title
        FROM needs JOIN meals ON meals.id = needs.meal_id
-       WHERE needs.done_at IS NULL ORDER BY needs.id`,
+       WHERE needs.done_at IS NULL AND needs.skipped = 0 ORDER BY needs.id`,
     )
     .all();
 }
@@ -419,8 +436,13 @@ export function markNeedDone(db: Db, id: number): void {
   db.query("UPDATE needs SET done_at = ? WHERE id = ?").run(now(), id);
 }
 
-export function deleteNeed(db: Db, id: number): boolean {
-  return db.query("DELETE FROM needs WHERE id = ?").run(id).changes > 0;
+/** A meal's ingredient taken off the list (or put back), while the meal is still planned. */
+export function setNeedSkipped(db: Db, id: number, skipped: boolean): boolean {
+  return (
+    db
+      .query("UPDATE needs SET skipped = ? WHERE id = ? AND done_at IS NULL")
+      .run(skipped ? 1 : 0, id).changes > 0
+  );
 }
 
 // ── Products ─────────────────────────────────────────────────────────────────────────────────

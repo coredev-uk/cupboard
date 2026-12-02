@@ -122,6 +122,7 @@ export const api = {
   chooseProduct: (lineKey: string, url: string) => post<ShoppingList>(`/list/lines/${key(lineKey)}/choose`, { url }),
   bought: (keys: string[]) => post<ShoppingList>("/list/bought", { keys }),
   dropLine: (lineKey: string) => del<ShoppingList>(`/list/lines/${key(lineKey)}`),
+  restoreLine: (lineKey: string) => post<ShoppingList>(`/list/lines/${key(lineKey)}/restore`),
 
   // Settings
   settings: () => get<Settings>("/settings"),

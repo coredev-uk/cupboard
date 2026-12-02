@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ListLine, Product, ShoppingList } from "@shared/api";
   import { api, errorMessage } from "../lib/api";
+  import { showNotice } from "../lib/store.svelte";
   import { parsePence, pounds } from "../lib/format";
   import Button from "./Button.svelte";
   import ErrorNote from "./ErrorNote.svelte";
@@ -43,6 +44,25 @@
 
   const setQuantity = (quantity: number) => run("qty", () => api.setQuantity(line.key, quantity));
   const find = () => run("match", () => api.matchList([line.key]));
+
+  async function drop() {
+    const { key, name, source } = line;
+    if (!(await run("drop", () => api.dropLine(key)))) return;
+    showNotice(
+      source === "stock" ? `Took ${name} off the list. It comes back if its level changes.` : `Took ${name} off the list.`,
+      null,
+      {
+        label: "Undo",
+        run: async () => {
+          try {
+            onlist(await api.restoreLine(key));
+          } catch (err) {
+            showNotice(errorMessage(err));
+          }
+        },
+      },
+    );
+  }
 
   async function choose(alt: Product) {
     if (await run("choose", () => api.chooseProduct(line.key, alt.url))) editing = false;
@@ -145,6 +165,9 @@
           {line.match === "found" ? "Change" : "Add a link"}
         </Button>
       {/if}
+      <button type="button" class="icon-btn ml-auto" aria-label="Take {line.name} off the list" aria-disabled={busy !== null} onclick={() => busy === null && drop()}>
+        <Icon name="close" size={18} />
+      </button>
     </div>
 
     {#if editing && line.match !== "pending"}
@@ -196,11 +219,6 @@
           <a href={line.searchUrl} target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
             <Icon name="search" size={18} /> Search {shop}
           </a>
-          {#if line.source === "meal"}
-            <Button variant="danger" busy={busy === "drop"} disabled={busy !== null && busy !== "drop"} aria-label="Remove {line.name} from the list" onclick={() => run("drop", () => api.dropLine(line.key))}>
-              Remove from list
-            </Button>
-          {/if}
         </div>
       </div>
     {/if}
