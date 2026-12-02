@@ -158,8 +158,13 @@ export interface Idea {
   /** One or two sentences on what it is and why it fits now. */
   summary: string;
   minutes: number;
+  /** How many it is for: from the hint ("for 1"), else 2. */
+  servings: number;
   uses: IdeaUse[];
-  /** The short "you might need" note: missing edge-case ingredients and the things to buy. */
+  /**
+   * The short "you might need" note: every main ingredient not in stock (checked against stock,
+   * not only the AI's word), edge-case ingredients, and the things to buy.
+   */
   mightNeed: string[];
   /** Missing everyday ingredients that will join the shopping list if this is picked. */
   toBuy: { name: string; category: Category }[];

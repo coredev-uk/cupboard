@@ -12,6 +12,8 @@ export const ideasSchema = z.object({
       searchQuery: z.string().nullable(),
       summary: z.string(),
       minutes: z.number().int(),
+      servings: z.number().int(),
+      mainIngredients: z.array(z.string()),
       usesItemIds: z.array(z.number().int()),
       mightNeed: z.array(z.string()),
       toBuy: z.array(z.object({ name: z.string().min(1), category: z.enum(CATEGORIES) })),
@@ -36,21 +38,29 @@ export interface SuggestContext {
 const SYSTEM = `You suggest dinners for a UK household from what is in their kitchen, for Cupboard,
 their pantry app. British English, British ingredient names (courgette, coriander, mince).
 
-Return exactly 3 ideas, different from each other in style. For each:
+Return exactly 3 ideas, different from each other in style. When the household's request names a
+dish or a meal ("sausage, mash and beans"), the first idea is exactly that, made from what is in
+stock (a Mealie recipe when one matches, else written by you); the other two stay close to it.
+Prefer dishes whose main ingredients are all in stock. One whose main ingredient has to be bought
+is a last resort, and then it says so (mightNeed, toBuy). For each idea:
 - source "mealie": a recipe from their Mealie library; mealieSlug must be one of the listed slugs,
   copied exactly. Prefer these when one fits well.
 - source "web": a well-known dish best taken from a reputable recipe site; give a short
   searchQuery for it (e.g. "BBC Good Food chicken thigh traybake"). mealieSlug null.
 - source "ai": a recipe you will write yourself; searchQuery and mealieSlug null.
-- usesItemIds: ids from the stock list that the dish uses. Build each idea around what is in stock,
-  and use near-date items first (listed under "use soon").
+- mainIngredients: what the dish is made of, up to 10 short generic names as you'd buy them
+  ("pork mince", "noodles", "potatoes" rather than "mash"), staples left out.
+- usesItemIds: ids from the stock list that the dish uses as they are: pork sausages are not pork
+  mince, chicken breasts are not chicken stock. Build each idea around what is in stock, and use
+  near-date items first (listed under "use soon").
 - Best-before dates are a guide, not a rule. An item past its best-before is still in stock and
   usually fine: use it first, never leave it out or warn about it.
 - minutes: realistic total time. Respect the time limit when one is given.
+- servings: how many it is for, from the request ("for 1", "for four"), else 2.
 - toBuy: everyday ingredients the dish needs that are not in stock (or are gone) and are worth
   putting on the weekly shopping list. Never staples. Never unusual spices or one-off edge-case ingredients.
-- mightNeed: a short note list of everything missing: the toBuy items plus any unusual spice or
-  edge-case ingredient (which only appear here). Never staples.
+- mightNeed: every main ingredient that is not in stock, plus any unusual spice or edge-case
+  ingredient (which only appear here). Never staples.
 - summary: one or two plain sentences on what it is and why it suits tonight.
 Never suggest anything containing a disliked food. Respect the household's notes. Avoid repeating
 recent meals.`;
@@ -147,15 +157,22 @@ const isoMinutes = (minutes: number) => `PT${Math.max(0, Math.round(minutes))}M`
 /** Writes a full recipe for an "ai" idea, ready for Mealie. */
 export async function writeRecipe(
   ai: Ai,
-  idea: { title: string; summary: string; minutes: number; uses: string[]; mightNeed: string[] },
+  idea: {
+    title: string;
+    summary: string;
+    minutes: number;
+    servings: number;
+    uses: string[];
+    mightNeed: string[];
+  },
 ): Promise<SchemaRecipe> {
   const { value } = await ai.ask({
     name: "recipe",
     schema: recipeSchema,
     system:
-      "You write clear home recipes in British English with metric quantities (g, ml, tbsp, tsp). Ingredients are one per line with quantity first. Steps are short, numbered by order, one action each. Serves 2 unless the dish only makes sense bigger.",
+      "You write clear home recipes in British English with metric quantities (g, ml, tbsp, tsp). Ingredients are one per line with quantity first. Steps are short, numbered by order, one action each.",
     user: `Write the recipe for "${idea.title}": ${idea.summary}
-It should take about ${idea.minutes} minutes in total.
+It should take about ${idea.minutes} minutes in total and serve ${idea.servings}.
 Built around: ${idea.uses.join(", ") || "store-cupboard basics"}.
 Missing ingredients the cook may buy: ${idea.mightNeed.join(", ") || "none"}.`,
   });
