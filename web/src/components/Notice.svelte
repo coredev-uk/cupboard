@@ -7,7 +7,7 @@
   {#if notice.message}
     {#key notice.id}
       <div
-        class="status-in pointer-events-auto mx-auto flex max-w-160 items-center gap-3 rounded-xl border border-selection bg-hover px-4 py-3 text-ink shadow-lg"
+        class="status-in pointer-events-auto mx-auto flex max-w-160 items-center gap-3 rounded-2xl border border-rule-soft bg-plate px-4 py-3 text-ink shadow-[var(--shadow-sheet)]"
       >
         <span class="min-w-0 flex-1 text-[0.9375rem] font-semibold">{notice.message}</span>
         {#if notice.action}

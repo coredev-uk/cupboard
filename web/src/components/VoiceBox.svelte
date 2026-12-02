@@ -160,7 +160,7 @@
     {#if canRecord}
       <button
         type="button"
-        class="icon-btn tell-mic {mic === 'recording' ? 'border-accent-ink! bg-accent-tint! text-accent-ink!' : ''}"
+        class="icon-btn tell-mic {mic === 'recording' ? 'border-ink! bg-ink! text-ground!' : ''}"
         aria-label={mic === "recording" ? "Stop recording" : "Record"}
         aria-pressed={mic === "recording"}
         disabled={busy || mic === "starting" || mic === "transcribing"}

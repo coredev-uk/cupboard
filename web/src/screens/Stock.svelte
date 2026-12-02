@@ -269,7 +269,7 @@
           <section class="stock-loc" aria-labelledby="loc-{group.location}">
             <h2 id="loc-{group.location}" class="t-section mb-2.5 flex items-baseline justify-between gap-3">
               {LOCATION_LABEL[group.location]}
-              <span class="t-label">{group.items.length} {group.items.length === 1 ? "item" : "items"}</span>
+              <span class="t-count">{group.items.length} {group.items.length === 1 ? "item" : "items"}</span>
             </h2>
             <ul class="plate rows m-0 list-none overflow-hidden p-0">
               {#each group.items as item (item.id)}{@render row(item)}{/each}
@@ -290,7 +290,7 @@
         {#if useSoon.length > 0}
           <section class="plate panel" aria-labelledby="soon">
             <h2 id="soon" class="t-section mb-2 flex items-baseline justify-between gap-3">
-              Use soon <span class="t-label">{useSoon.length}</span>
+              Use soon <span class="t-count">{useSoon.length}</span>
             </h2>
             <ul class="m-0 list-none p-0">
               {#each useSoon as item (item.id)}

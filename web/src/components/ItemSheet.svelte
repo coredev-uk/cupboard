@@ -103,7 +103,7 @@
     {#if item}
       <div class="border-t border-rule-soft pt-4">
         {#if confirmDelete}
-          <div class="grid gap-3 rounded-md border border-dashed border-edge bg-inset p-3.5">
+          <div class="grid gap-3 rounded-2xl bg-inset p-4">
             <p class="text-[0.9375rem] font-bold">Delete {item.name} from stock?</p>
             <div class="grid grid-cols-2 gap-2">
               <Button disabled={busy} onclick={() => (confirmDelete = false)}>Keep it</Button>

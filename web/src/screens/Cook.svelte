@@ -172,7 +172,7 @@
       <aside id="planned" class="plate planned scroll-mt-4" aria-labelledby="planned-h">
         <h2 id="planned-h" class="cook-sec">
           <span class="t-section">Planned</span>
-          <span class="t-label">{meals.length}</span>
+          <span class="t-count">{meals.length}</span>
         </h2>
         <ol class="planned-list">
           {#each meals as meal (meal.id)}

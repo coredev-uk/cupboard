@@ -20,7 +20,7 @@
       <circle cx="224" cy="258" r="13" fill="#ece5d3" />
       <circle cx="288" cy="258" r="13" fill="#ece5d3" />
     </svg>
-    <span class="nav-brand-name"><b>Cupboard</b><span>Kitchen stock book</span></span>
+    <span class="nav-brand-name">Cupboard</span>
   </a>
   <ul class="nav-list">
     {#each tabs as tab (tab.href)}

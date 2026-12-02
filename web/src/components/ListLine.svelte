@@ -220,7 +220,7 @@
               <p class="t-label mb-1.5">Other products</p>
               <ul class="m-0 grid list-none gap-1.5 p-0">
                 {#each line.alternatives as alt (alt.url)}
-                  <li class="flex items-center gap-2 rounded-md border border-rule-soft bg-plate p-2 pl-3">
+                  <li class="flex items-center gap-2 rounded-xl border border-rule-soft bg-plate p-2 pl-3">
                     <div class="min-w-0 flex-1 text-[0.9375rem] leading-snug">
                       <a href={alt.url} target="_blank" rel="noopener noreferrer">{alt.title}</a>
                       <p class="t-meta">{alt.price != null ? pounds(alt.price) : "No price"}</p>

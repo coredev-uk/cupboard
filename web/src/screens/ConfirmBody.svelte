@@ -105,7 +105,7 @@
     <section class="plate a-heard p-4" aria-label={draft.source === "receipt" ? "The receipt" : "What you said"}>
       <p class="t-caps mb-2 text-ink2" aria-hidden="true">{draft.source === "receipt" ? "The receipt" : "What you said"}</p>
       {#each draft.transcript as line, index (index)}
-        <p class={index === 0 ? "text-[1.0625rem]" : "t-meta mt-3 border-t border-dashed border-rule pt-3"}>
+        <p class={index === 0 ? "text-[1.0625rem]" : "t-meta mt-3 border-t border-rule-soft pt-3"}>
           {#if index > 0}
             <span class="font-bold">You added:</span> “{line}”
           {:else if draft.source === "receipt"}
@@ -136,7 +136,7 @@
         <section aria-labelledby="changes">
           <div class="mb-2 flex items-baseline justify-between gap-3">
             <h2 id="changes" class="t-section">Stock</h2>
-            <span class="t-label">{changes.length} {changes.length === 1 ? "line" : "lines"}</span>
+            <span class="t-count">{changes.length} {changes.length === 1 ? "line" : "lines"}</span>
           </div>
           <ul class="plate rows m-0 list-none overflow-hidden p-0">
             {#each changes as change (change.key)}
@@ -220,7 +220,7 @@
         <section aria-labelledby="prefs">
           <div class="mb-2 flex items-baseline justify-between gap-3">
             <h2 id="prefs" class="t-section">Preferences</h2>
-            <span class="t-label">{preferences.length} {preferences.length === 1 ? "line" : "lines"}</span>
+            <span class="t-count">{preferences.length} {preferences.length === 1 ? "line" : "lines"}</span>
           </div>
           <ul class="plate rows m-0 list-none overflow-hidden p-0">
             {#each preferences as pref (pref.key)}

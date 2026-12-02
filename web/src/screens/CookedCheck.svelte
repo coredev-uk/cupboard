@@ -95,7 +95,7 @@
           <section aria-labelledby="used">
             <div class="mb-2 flex items-baseline justify-between gap-3">
               <h2 id="used" class="t-section">Used from stock</h2>
-              <span class="t-label">{changed.length} changing</span>
+              <span class="t-count">{changed.length} changing</span>
             </div>
             <ul class="plate rows m-0 list-none overflow-hidden p-0">
               {#each changes as change (change.itemId)}

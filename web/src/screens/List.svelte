@@ -131,8 +131,6 @@
     returned && visit && lines.some((line) => line.key === visit!.key && !tickedSet.has(line.key)) ? visit.key : null,
   );
 
-  const today = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" }).format(new Date());
-
   const findLabel = $derived(
     unmatched === 0 ? "Find products" : unmatched === 1 ? "Find a product for 1 line" : `Find products for ${unmatched} lines`,
   );
@@ -247,16 +245,10 @@
   {:else}
     <section class="plate list-progress" aria-label="Progress">
       <p>
-        <b class="t-figure block @max-[38.75rem]/main:text-[1.75rem]">{inBasket.length} of {lines.length}</b>
+        <b class="t-figure block @max-[38.75rem]/main:text-[1.75rem]">{inBasket.length}<span class="font-sans text-[0.5em] tracking-normal text-ink2">{" of "}</span>{lines.length}</b>
         <span class="t-meta">in the basket</span>
       </p>
-      <div class="list-strip" style:--cells={lines.length} aria-hidden="true">
-        {#each lines as line, i (line.key)}
-          <i class:done={i < inBasket.length}>
-            {#if i < inBasket.length}<Icon name="check" size={14} />{/if}
-          </i>
-        {/each}
-      </div>
+      <div class="list-bar" style:--done={lines.length ? inBasket.length / lines.length : 0} aria-hidden="true"><i></i></div>
       <p class="list-amount">
         <b>{pounds(basketTotal)} of {pounds(list.total)}</b>
         <span class="t-meta">
@@ -273,7 +265,7 @@
       <section aria-labelledby="list-to-add">
         <h2 id="list-to-add" class="t-section mb-2.5 flex items-baseline justify-between gap-3">
           <span>To add</span>
-          <span class="t-label">{toAdd.length} left{leftPriced ? ` · ${pounds(leftTotal)}` : ""}</span>
+          <span class="t-count">{toAdd.length} left{leftPriced ? ` · ${pounds(leftTotal)}` : ""}</span>
         </h2>
         {#if toAdd.length === 0}
           <p class="plate t-meta p-5 text-center">Everything is in the basket.</p>
@@ -300,7 +292,7 @@
         <div class="list-basket-head">
           <h2 class="t-section">In the basket</h2>
           {#if inBasket.length > 0}
-            <span class="stamp" aria-hidden="true">{inBasket.length} · {pounds(basketTotal)}<small>{today}</small></span>
+            <span class="t-count">{inBasket.length} · {pounds(basketTotal)}</span>
           {/if}
         </div>
         {#if inBasket.length === 0}

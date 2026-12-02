@@ -3,7 +3,7 @@
 export type ThemeChoice = "system" | "light" | "dark";
 
 const KEY = "cupboard-theme";
-const GROUND = { light: "#f3f1ea", dark: "#151920" } as const;
+const GROUND = { light: "#dedad3", dark: "#0a0a0a" } as const;
 
 function read(): ThemeChoice {
   try {

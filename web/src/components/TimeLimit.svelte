@@ -43,19 +43,18 @@
         onchange={(next) => onchange(next === "none" ? null : fallback)}
       />
       {#if value !== null}
-        <!-- The stepper is cut like the coupon strip above it: three cells, perforated. -->
-        <div class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] overflow-hidden rounded-[5px] border-[1.5px] border-edge bg-field">
+        <div class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center rounded-full border border-rule-soft bg-inset p-[3px]">
           <button
             type="button"
-            class="grid h-11 place-items-center text-ink hover:bg-inset disabled:opacity-40 disabled:hover:bg-transparent"
+            class="grid size-11 place-items-center rounded-full text-ink hover:bg-field disabled:opacity-40 disabled:hover:bg-transparent"
             aria-label="5 minutes less"
             disabled={busy || value <= MIN}
             onclick={() => onchange(Math.max(MIN, value - STEP))}><Icon name="minus" size={18} /></button
           >
-          <span class="grid place-items-center border-x-[1.5px] border-dashed border-rule text-[1rem] font-bold" aria-live="polite">{value} minutes</span>
+          <span class="text-center font-mono text-[0.9375rem]" aria-live="polite">{value} minutes</span>
           <button
             type="button"
-            class="grid h-11 place-items-center text-ink hover:bg-inset disabled:opacity-40 disabled:hover:bg-transparent"
+            class="grid size-11 place-items-center rounded-full text-ink hover:bg-field disabled:opacity-40 disabled:hover:bg-transparent"
             aria-label="5 minutes more"
             disabled={busy || value >= MAX}
             onclick={() => onchange(Math.min(MAX, value + STEP))}><Icon name="plus" size={18} /></button

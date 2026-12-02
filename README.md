@@ -19,7 +19,7 @@ A self-hosted pantry app that knows what's in the kitchen, suggests dinners from
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.webp">
-  <img src="assets/hero-light.webp" alt="Cupboard's Stock screen in a browser: a slate sidebar, a one-line Tell Cupboard box, stock grouped by fridge, freezer and cupboard with use-by stubs and Plenty, Low and Gone strips, and side panels for what to use soon and what is on the shopping list.">
+  <img src="assets/hero-light.webp" alt="Cupboard's Stock screen in a browser, on warm stone: a sidebar, the Tell Cupboard box, stock grouped by fridge, freezer and cupboard with use-by date chips and Plenty, Low and Gone controls, and side panels for what to use soon and what is on the shopping list.">
 </picture>
 
 ## Features

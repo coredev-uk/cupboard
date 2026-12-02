@@ -2,42 +2,31 @@
    Breakpoints follow the content width (the `main` container): 66.25rem (~1060px) stacks the lanes and tucks the
    product under the name; 38.75rem (~620px) is the phone row. */
 @layer components {
-  /* ── Progress: count, a strip with a cell per line, amount ── */
+  /* ── Progress: count, a bar that fills as lines go in the basket, amount ── */
   .list-progress {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 1.75rem;
-    padding: 1.125rem 1.375rem;
+    gap: 2rem;
+    padding: 1.25rem 1.5rem;
     margin-bottom: 1.75rem;
   }
 
-  .list-strip {
-    display: grid;
-    grid-template-columns: repeat(var(--cells, 1), minmax(0, 1fr));
-    height: 2.5rem;
-    border: 1.5px solid var(--c-edge);
-    border-radius: 5px;
+  .list-bar {
+    height: 0.625rem;
+    border-radius: 999px;
+    background: var(--c-inset);
     overflow: hidden;
-    background: var(--c-field);
   }
 
-  .list-strip > i {
-    display: grid;
-    place-items: center;
-    min-width: 0;
-    overflow: hidden;
-    border-left: 1.5px dashed var(--c-rule);
-    color: var(--c-ok-on);
-  }
-
-  .list-strip > i:first-child {
-    border-left: 0;
-  }
-
-  .list-strip > i.done {
+  .list-bar > i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
     background: var(--c-ok);
-    border-left-color: color-mix(in srgb, var(--c-ok-on) 40%, var(--c-ok));
+    transform: scaleX(var(--done, 0));
+    transform-origin: left;
+    transition: transform 240ms var(--ease);
   }
 
   .list-amount {
@@ -46,8 +35,10 @@
 
   .list-amount b {
     display: block;
+    font-family: var(--font-mono);
     font-size: 1.25rem;
-    font-weight: 800;
+    font-weight: 500;
+    letter-spacing: -0.02em;
     line-height: 1.2;
   }
 
@@ -70,9 +61,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    min-height: 4rem;
-    padding: 0.75rem 1.125rem;
-    border-bottom: 1px solid var(--c-rule);
+    min-height: 3.75rem;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--c-rule-soft);
   }
 
   .list-basket li {
@@ -81,14 +72,14 @@
     align-items: center;
     gap: 0.5rem;
     min-height: 3.5rem;
-    padding: 0.25rem 1.125rem 0.25rem 0.375rem;
-    border-bottom: 1px dashed var(--c-rule);
+    padding: 0.25rem 1.25rem 0.25rem 0.5rem;
+    border-bottom: 1px solid var(--c-rule-soft);
   }
 
   .list-basket-foot {
     display: grid;
     gap: 0.625rem;
-    padding: 1rem 1.125rem;
+    padding: 1rem 1.25rem 1.25rem;
   }
 
   .list-basket-foot p {
@@ -96,8 +87,12 @@
   }
 
   /* ── A line to add ── */
+  .line {
+    transition: background-color 150ms var(--ease);
+  }
+
   .line-needs {
-    background: var(--c-inset);
+    background: color-mix(in srgb, var(--c-inset) 60%, var(--c-plate));
   }
 
   /* "Here": the line you just came back about. A ring all round, not a stripe on one side. */
@@ -112,8 +107,8 @@
     grid-template-areas: "check info product qty price edit";
     align-items: center;
     column-gap: 0.875rem;
-    min-height: 3.875rem;
-    padding: 0.5rem 0.75rem 0.5rem 0;
+    min-height: 4rem;
+    padding: 0.5rem 0.75rem 0.5rem 0.25rem;
   }
 
   .l-check {
@@ -130,7 +125,8 @@
   .l-qty {
     grid-area: qty;
     text-align: center;
-    font-weight: 700;
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
     color: var(--c-ink2);
   }
   .l-price {
@@ -139,17 +135,19 @@
     text-align: right;
   }
   .l-price b {
-    font-size: 1.0625rem;
-    font-weight: 700;
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
   }
-  .l-edit {
+  .icon-btn.l-edit {
     grid-area: edit;
     border-color: transparent;
     background: transparent;
     color: var(--c-ink2);
   }
-  .l-edit[aria-expanded="true"] {
-    border-color: var(--c-edge);
+  .icon-btn.l-edit[aria-expanded="true"] {
+    border-color: var(--c-rule);
     background: var(--c-field);
     color: var(--c-ink);
   }
@@ -159,8 +157,9 @@
 
   .line-name {
     font-size: 1.0625rem;
-    font-weight: 700;
-    line-height: 1.2;
+    font-weight: 560;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
   }
 
   /* A product link: a 44px target, without making the row taller. */
@@ -194,11 +193,11 @@
 
   .l-panel {
     display: grid;
-    gap: 0.875rem;
-    margin: 0.25rem 0 0.5rem;
-    padding: 0.875rem;
-    border: 1px solid var(--c-rule);
-    border-radius: 6px;
+    gap: 1rem;
+    margin: 0.25rem 0 0.75rem;
+    padding: 1rem;
+    border: 1px solid var(--c-rule-soft);
+    border-radius: 14px;
     background: var(--c-field);
   }
 
@@ -222,7 +221,7 @@
       grid-template-columns: 1fr auto;
       row-gap: 1rem;
     }
-    .list-strip {
+    .list-bar {
       grid-column: 1 / -1;
       grid-row: 2;
     }
@@ -265,7 +264,7 @@
   /* Phone. */
   @container main (max-width: 38.75rem) {
     .list-progress {
-      padding: 1rem;
+      padding: 1rem 1.125rem;
     }
     .list-amount b {
       font-size: 1.0625rem;
@@ -290,7 +289,13 @@
       flex: 1;
     }
     .l-panel {
-      padding: 0.75rem;
+      padding: 0.875rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .list-bar > i {
+      transition: none;
     }
   }
 }

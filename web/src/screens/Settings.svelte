@@ -99,7 +99,7 @@
     <Loading rows={3} height="h-28" label="Loading settings" />
   {:else}
     {#if firstRun}
-      <section class="plate mb-5 border-dashed border-edge bg-inset p-4">
+      <section class="plate mb-5 bg-inset p-5">
         <h2 class="t-section mb-1">Start here</h2>
         <p class="max-w-[64ch] text-[0.9375rem]">
           Nothing is set yet. Add the staples you always have, anything you won't eat, and a time limit for weeknight
@@ -186,7 +186,7 @@
                 <h2 id="pref-{kind}" class="t-section">{KINDS[kind].title}</h2>
                 <p class="t-meta mt-1">{KINDS[kind].help}</p>
               </div>
-              <span class="t-label shrink-0">{entries.length} saved</span>
+              <span class="t-count shrink-0">{entries.length} saved</span>
             </div>
             <div class="p-4">
               {#if entries.length > 0}
@@ -196,7 +196,7 @@
                       <span class="min-w-0 py-1">{pref.text}</span>
                       <button
                         type="button"
-                        class="grid size-11 shrink-0 place-items-center rounded-md text-ink2 hover:text-ink disabled:opacity-40"
+                        class="grid size-11 shrink-0 place-items-center rounded-full text-ink2 hover:text-ink disabled:opacity-40"
                         aria-label="Remove {pref.text}"
                         disabled={saving !== null}
                         onclick={() => remove(pref.id, pref.kind, pref.text)}
