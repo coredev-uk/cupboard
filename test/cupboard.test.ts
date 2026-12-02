@@ -247,6 +247,18 @@ describe("API", () => {
     expect((await send("audio/mp4", 0)).status).toBe(400);
   });
 
+  test("a transcript with no words in it counts as nothing heard", async () => {
+    const { db, deps } = setup();
+    const ai = fakeAi({}, " . ");
+    const app = createApp({ ...deps, ai, matcher: new Matcher(db, ai) });
+    const response = await app.request("/api/transcribe", {
+      method: "POST",
+      body: new Uint8Array(64),
+      headers: { "Content-Type": "audio/mp4" },
+    });
+    expect(await response.json()).toEqual({ text: "" });
+  });
+
   test("planned meals still list when Mealie can't make their links", async () => {
     const mealie = fakeMealie();
     mealie.recipeUrl = async () => {
