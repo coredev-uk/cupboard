@@ -9,7 +9,7 @@ import { createApp } from "../server/app.ts";
 import { openDb } from "../server/db.ts";
 import { loadConfig } from "../server/env.ts";
 import { Matcher } from "../server/list.ts";
-import { listItems, upsertItem } from "../server/store.ts";
+import { addMeal, listItems, upsertItem } from "../server/store.ts";
 import { today } from "../server/time.ts";
 import { fakeAi, fakeMealie } from "./fakes.ts";
 
@@ -37,6 +37,16 @@ if (listItems(db).length === 0) {
   for (const [name, category, location, level, useBy] of sample) {
     upsertItem(db, { name, category, location, level, useBy });
   }
+  // Some stock untouched for a while (Not checked lately), and last night's dinner not marked cooked.
+  const age = db.query("UPDATE items SET updated_at = ? WHERE name = ?");
+  for (const [name, days] of [["greek yoghurt", 9], ["chopped tomatoes", 33], ["chickpeas", 45], ["parathas", 70]] as const) {
+    age.run(`${inDays(-days)}T12:00:00.000Z`, name);
+  }
+  addMeal(
+    db,
+    { title: "Spaghetti bolognese", source: "mealie", mealieSlug: "spaghetti-bolognese", uses: [], mightNeed: [], plannedFor: inDays(-1), mealiePlanId: null },
+    [],
+  );
 }
 
 const mealie = fakeMealie([

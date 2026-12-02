@@ -11,7 +11,26 @@
   import { navigate } from "../lib/router.svelte";
   import { showNotice } from "../lib/store.svelte";
 
-  let { mealId }: { mealId: number } = $props();
+  /** A planned meal, or something cooked that wasn't planned, as the user described it. */
+  let { target }: { target: { mealId: number } | { dish: string } } = $props();
+
+  // The page is keyed on its target, so reading it once is enough.
+  // svelte-ignore state_referenced_locally
+  const mealId = "mealId" in target ? target.mealId : null;
+  // svelte-ignore state_referenced_locally
+  const dish = "dish" in target ? target.dish : "";
+  const calls =
+    mealId !== null
+      ? {
+          propose: () => api.cooked(mealId),
+          correct: (said: string, current: LevelChange[]) => api.correctCooked(mealId, said, current),
+          apply: (current: LevelChange[]) => api.applyCooked(mealId, current),
+        }
+      : {
+          propose: () => api.cookedDish(dish),
+          correct: (said: string, current: LevelChange[]) => api.correctCookedDish(dish, said, current),
+          apply: (current: LevelChange[]) => api.applyCookedDish(current),
+        };
 
   let proposal = $state<CookProposal | null>(null);
   let changes = $state<LevelChange[]>([]);
@@ -29,7 +48,7 @@
   async function load() {
     loadError = "";
     try {
-      take(await api.cooked(mealId));
+      take(await calls.propose());
     } catch (err) {
       loadError = errorMessage(err);
     }
@@ -45,7 +64,7 @@
     correcting = true;
     error = "";
     try {
-      take(await api.correctCooked(mealId, said, $state.snapshot(changes)));
+      take(await calls.correct(said, $state.snapshot(changes)));
       correction = "";
     } catch (err) {
       error = errorMessage(err);
@@ -58,7 +77,7 @@
     applying = true;
     error = "";
     try {
-      await api.applyCooked(mealId, $state.snapshot(changes));
+      await calls.apply($state.snapshot(changes));
       const dropped = changes.some((change) => change.to !== "plenty" && change.from !== change.to);
       showNotice("Stock updated.", dropped ? { href: "/list", label: "See list" } : null);
       navigate("/cook", { replace: true });
@@ -101,7 +120,7 @@
               {#each changes as change (change.itemId)}
                 <li class="grid items-center gap-x-6 gap-y-3 px-4 py-3.5 @min-[34rem]:grid-cols-[minmax(0,1fr)_17rem]">
                   <div class="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 @min-[34rem]:flex-col @min-[34rem]:items-start @min-[34rem]:justify-start">
-                    <span class="text-[1.0625rem] leading-snug font-bold">{change.name}</span>
+                    <span class="cap inline-block text-[1.0625rem] leading-snug font-bold">{change.name}</span>
                     {#if change.from !== change.to}
                       <span class="flex items-center gap-2"><LevelTag level={change.from} /> <span aria-label="becomes">→</span> <LevelTag level={change.to} /></span>
                     {:else}

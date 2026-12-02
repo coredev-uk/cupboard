@@ -167,6 +167,12 @@ export function deleteItem(db: Db, id: number): boolean {
   return db.query("DELETE FROM items WHERE id = ?").run(id).changes > 0;
 }
 
+/** Still right as it is: only `updated_at` moves, to now. Null when it doesn't exist. */
+export function markItemChecked(db: Db, id: number): Item | null {
+  const row = db.query<ItemRow, [string, number]>("UPDATE items SET updated_at = ? WHERE id = ? RETURNING *").get(now(), id);
+  return row ? toItem(row) : null;
+}
+
 export function setItemListQuantity(db: Db, id: number, quantity: number): boolean {
   return (
     db.query("UPDATE items SET list_quantity = ? WHERE id = ?").run(quantity, id).changes > 0
@@ -264,23 +270,34 @@ export function saveDraft(db: Db, draft: Omit<Draft, "id"> & { id?: number }): D
     )
     .get(...values, draft.source, now());
   // Drafts are throwaway: keep a day's worth.
-  db.query("DELETE FROM drafts WHERE created_at < ?").run(
-    new Date(Date.now() - 86_400_000).toISOString(),
-  );
+  db.query("DELETE FROM drafts WHERE created_at < ?").run(draftCutoff());
   return { ...draft, id: row!.id };
 }
 
+const draftCutoff = () => new Date(Date.now() - 86_400_000).toISOString();
+
+const toDraft = (row: DraftRow): Draft => ({
+  id: row.id,
+  source: row.source as Draft["source"],
+  transcript: JSON.parse(row.transcript),
+  changes: JSON.parse(row.changes),
+  preferences: JSON.parse(row.preferences),
+  unclear: JSON.parse(row.unclear),
+});
+
 export function getDraft(db: Db, id: number): Draft | null {
-  const row = db.query<DraftRow, [number]>("SELECT * FROM drafts WHERE id = ?").get(id);
-  if (!row) return null;
-  return {
-    id: row.id,
-    source: row.source as Draft["source"],
-    transcript: JSON.parse(row.transcript),
-    changes: JSON.parse(row.changes),
-    preferences: JSON.parse(row.preferences),
-    unclear: JSON.parse(row.unclear),
-  };
+  const row = db
+    .query<DraftRow, [number, string]>("SELECT * FROM drafts WHERE id = ? AND created_at >= ?")
+    .get(id, draftCutoff());
+  return row ? toDraft(row) : null;
+}
+
+/** The newest draft not yet applied or discarded, within its day. */
+export function latestDraft(db: Db): Draft | null {
+  const row = db
+    .query<DraftRow, [string]>("SELECT * FROM drafts WHERE created_at >= ? ORDER BY id DESC LIMIT 1")
+    .get(draftCutoff());
+  return row ? toDraft(row) : null;
 }
 
 export function deleteDraft(db: Db, id: number): void {

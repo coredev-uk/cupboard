@@ -110,7 +110,7 @@
     </label>
 
     <div class="l-info min-w-0">
-      <p class="line-name {ticked ? 'text-ink2 line-through' : ''}">
+      <p class="line-name cap {ticked ? 'text-ink2 line-through' : ''}">
         {line.name}{#if line.brand}<span class="t-meta font-normal"> · {line.brand}</span>{/if}
       </p>
       <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">

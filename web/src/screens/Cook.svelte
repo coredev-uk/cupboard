@@ -120,6 +120,15 @@
     suggest();
   }
 
+  // Something cooked that wasn't planned: the check screen works out what it used.
+  let dish = $state("");
+
+  function made(event: SubmitEvent) {
+    event.preventDefault();
+    const said = dish.trim();
+    if (said) navigate(`/cook/made/${encodeURIComponent(said)}`);
+  }
+
   function weekday(day: string): string {
     return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
   }
@@ -232,6 +241,20 @@
         </ol>
       </aside>
     {/if}
+    <form class="plate ask made" onsubmit={made} aria-labelledby="made-label">
+      <label id="made-label" for="made" class="ask-label">Cooked something that wasn't planned?</label>
+      <p class="t-meta ask-help">Say what you made, and Cupboard works out what it used from stock for you to check.</p>
+      <input
+        id="made"
+        class="field"
+        placeholder="Chicken stir fry with half the peppers"
+        bind:value={dish}
+        maxlength="300"
+        autocomplete="off"
+        enterkeyhint="go"
+      />
+      <Button type="submit" disabled={!dish.trim()}>Check what it used</Button>
+    </form>
     <section class="cook-ideas" aria-labelledby="ideas-h">
       <h2 id="ideas-h" class="cook-sec">
         <span class="t-section">Three ideas</span>
@@ -262,7 +285,7 @@
                   {#each idea.uses as use (use.itemId)}
                     {@const item = stockById.get(use.itemId)}
                     <li>
-                      <span>{use.name}</span>
+                      <span class="cap inline-block">{use.name}</span>
                       {#if item && item.useBy && useByInfo(item.useBy, stockToday, soonDays, item.dateKind).state !== "later"}
                         <UseBy useBy={item.useBy} dateKind={item.dateKind} today={stockToday} {soonDays} />
                       {/if}

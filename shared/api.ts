@@ -8,6 +8,12 @@ export type Level = (typeof LEVELS)[number];
 export const LOCATIONS = ["fridge", "freezer", "cupboard"] as const;
 export type Location = (typeof LOCATIONS)[number];
 
+/**
+ * Stock drifts when things are used without anyone saying so. An item neither changed nor checked
+ * for this many days is worth a look; the fridge turns over fastest, the freezer slowest.
+ */
+export const CHECK_AFTER_DAYS: Record<Location, number> = { fridge: 7, cupboard: 30, freezer: 60 };
+
 export const CATEGORIES = [
   "protein",
   "veg",
@@ -49,6 +55,7 @@ export interface Item {
   dateKind: DateKind;
   /** Kept when one was named: some things are only ever bought as one brand. */
   brand: string | null;
+  /** When it was last changed or checked as still right. */
   updatedAt: string;
 }
 
@@ -72,7 +79,10 @@ export interface ItemCreate {
   dateKind?: DateKind;
   brand?: string | null;
 }
-/** PATCH /api/items/:id → Item. DELETE /api/items/:id → { ok: true }. */
+/**
+ * PATCH /api/items/:id → Item. DELETE /api/items/:id → { ok: true }.
+ * POST /api/items/:id/checked → Item: still right as it is, so `updatedAt` becomes now.
+ */
 export type ItemPatch = Partial<ItemCreate>;
 
 // ── Voice / free-text updates ────────────────────────────────────────────────────────────────
@@ -112,6 +122,9 @@ export interface PreferenceChange {
  * POST /api/receipt, a photo of a shop receipt as the body with its type as Content-Type
  * (image/jpeg, image/png or image/webp; at most 10 MB) → Draft: what was bought, set to plenty and
  * merged into the stock, to check, correct and apply like a spoken update.
+ * Drafts are kept on the server for a day, so a reload or a relaunch can come back to one:
+ * GET /api/voice → PendingDraft (the newest not yet applied or discarded), GET /api/voice/:id →
+ * Draft, DELETE /api/voice/:id → { ok: true } (discarded).
  */
 export interface Draft {
   id: number;
@@ -131,6 +144,10 @@ export interface Draft {
 export interface DraftApply {
   changes: StockChange[];
   preferences: PreferenceChange[];
+}
+
+export interface PendingDraft {
+  draft: Draft | null;
 }
 
 /**
@@ -224,13 +241,18 @@ export interface LevelChange {
 }
 
 /**
- * POST /api/meals/:id/cooked → CookProposal (proposed new levels for what the meal used).
- * POST /api/meals/:id/cooked/correct { text, changes } → CookProposal (revised).
+ * A planned meal: POST /api/meals/:id/cooked → CookProposal (proposed new levels for what the meal
+ * used). POST /api/meals/:id/cooked/correct { text, changes } → CookProposal (revised).
  * POST /api/meals/:id/cooked/apply { changes } → { items: Item[] }; the meal is marked cooked and
  * anything now low or gone is on the shopping list.
+ *
+ * Something cooked that wasn't planned, described in words: POST /api/cooked { dish } →
+ * CookProposal (mealId null, title the dish). POST /api/cooked/correct { dish, text, changes } →
+ * CookProposal. POST /api/cooked/apply { changes } → { items: Item[] }. Nothing is kept or sent to
+ * Mealie: only the levels change.
  */
 export interface CookProposal {
-  mealId: number;
+  mealId: number | null;
   title: string;
   changes: LevelChange[];
 }

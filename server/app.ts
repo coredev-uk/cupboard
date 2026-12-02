@@ -10,6 +10,7 @@ import {
   PREFERENCE_KINDS,
   type ApiError,
   type MealsResponse,
+  type PendingDraft,
   type Settings,
   type StockResponse,
   type Transcript,
@@ -19,14 +20,17 @@ import { AiError } from "./ai/openrouter.ts";
 import {
   applyCook,
   applyDraft,
+  applyUnplanned,
   correctCook,
   correctDraft,
+  correctUnplanned,
   type Deps,
   FlowError,
   moveMeal,
   pick,
   plannedMeals,
   proposeCook,
+  proposeUnplanned,
   removeMeal,
   startDraft,
   startReceiptDraft,
@@ -39,13 +43,17 @@ import { MealieError } from "./mealie.ts";
 import { nameKey } from "./names.ts";
 import {
   addPreference,
+  deleteDraft,
   deleteItem,
   deletePreference,
+  getDraft,
   getItem,
   getSettings,
+  latestDraft,
   listItems,
   listPlannedMeals,
   listPreferences,
+  markItemChecked,
   markNeedDone,
   productsByKey,
   saveProduct,
@@ -72,6 +80,7 @@ const itemFields = {
 const itemCreate = z.object(itemFields);
 const itemPatch = z.object(itemFields).partial();
 const text = z.object({ text: z.string().trim().min(1).max(2000) });
+const dish = z.string().trim().min(1).max(300);
 const stockChange = z.object({
   key: z.string(),
   action: z.enum(["add", "update", "remove"]),
@@ -138,6 +147,7 @@ const FIELD_NAMES: Record<string, string> = {
   useBy: "The use-by date",
   brand: "The brand",
   text: "What you said",
+  dish: "What you made",
   hint: "The hint",
   key: "The choice",
   keys: "The lines",
@@ -231,6 +241,11 @@ export function createApp(deps: Deps & { matcher: Matcher }, webDir?: string) {
       if (!deleteItem(db, idParam(c))) throw new FlowError("No such item.", 404);
       return c.json({ ok: true });
     })
+    .post("/items/:id/checked", (c) => {
+      const item = markItemChecked(db, idParam(c));
+      if (!item) throw new FlowError("No such item.", 404);
+      return c.json(item);
+    })
 
     .post("/transcribe", async (c) => {
       const format = AUDIO_FORMATS[mediaType(c)];
@@ -244,6 +259,16 @@ export function createApp(deps: Deps & { matcher: Matcher }, webDir?: string) {
       return c.json<Transcript>({ text: /[\p{L}\p{N}]/u.test(heard) ? heard : "" });
     })
     .post("/voice", async (c) => c.json(await startDraft(deps, (await body(c, text)).text)))
+    .get("/voice", (c) => c.json<PendingDraft>({ draft: latestDraft(db) }))
+    .get("/voice/:id", (c) => {
+      const draft = getDraft(db, idParam(c));
+      if (!draft) throw new FlowError("That update has expired; say it again.", 404);
+      return c.json(draft);
+    })
+    .delete("/voice/:id", (c) => {
+      deleteDraft(db, idParam(c));
+      return c.json({ ok: true });
+    })
     .post("/receipt", async (c) => {
       const mime = mediaType(c);
       if (!IMAGE_TYPES.includes(mime)) throw new FlowError("That photo isn't in a format Cupboard can read.");
@@ -305,6 +330,18 @@ export function createApp(deps: Deps & { matcher: Matcher }, webDir?: string) {
     .post("/meals/:id/cooked/apply", async (c) => {
       const { changes } = await body(c, z.object({ changes: z.array(levelChange) }));
       return c.json({ items: await applyCook(deps, idParam(c), changes) });
+    })
+    .post("/cooked", async (c) => {
+      const input = await body(c, z.object({ dish }));
+      return c.json(await proposeUnplanned(deps, input.dish));
+    })
+    .post("/cooked/correct", async (c) => {
+      const input = await body(c, z.object({ dish, text: text.shape.text, changes: z.array(levelChange) }));
+      return c.json(await correctUnplanned(deps, input.dish, input.changes, input.text));
+    })
+    .post("/cooked/apply", async (c) => {
+      const { changes } = await body(c, z.object({ changes: z.array(levelChange) }));
+      return c.json({ items: applyUnplanned(deps, changes) });
     })
 
     .get("/list", (c) => c.json(buildList(db)))

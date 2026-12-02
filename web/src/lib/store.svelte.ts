@@ -1,10 +1,13 @@
 // State that has to outlive a screen: the draft being confirmed, the ideas being waited on, the notice.
 
-import type { CookProposal, Draft, Meal, Suggestions } from "@shared/api";
+import type { Draft, Meal, Suggestions } from "@shared/api";
 import { api, errorMessage } from "./api";
 
-/** The draft from the last spoken update. The API has no GET for drafts, so a reload loses it. */
-export const drafts = $state<{ voice: Draft | null; cook: CookProposal | null }>({ voice: null, cook: null });
+/**
+ * The update being checked. The server keeps it for a day, so Stock asks for it again
+ * (`api.pendingDraft`) and the check screen fetches it by id after a reload.
+ */
+export const drafts = $state<{ voice: Draft | null }>({ voice: null });
 
 export interface NoticeAction {
   label: string;

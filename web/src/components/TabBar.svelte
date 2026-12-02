@@ -4,7 +4,7 @@
 
   const tabs: { href: string; label: string; icon: IconName; current: (route: string) => boolean }[] = [
     { href: "/", label: "Stock", icon: "stock", current: (r) => r === "stock" || r === "confirm" },
-    { href: "/cook", label: "Cook", icon: "cook", current: (r) => r === "cook" || r === "cooked" },
+    { href: "/cook", label: "Cook", icon: "cook", current: (r) => r === "cook" || r === "cooked" || r === "made" },
     { href: "/list", label: "List", icon: "list", current: (r) => r === "list" },
     { href: "/settings", label: "Settings", icon: "settings", current: (r) => r === "settings" },
   ];

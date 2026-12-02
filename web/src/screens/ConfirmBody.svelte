@@ -75,9 +75,10 @@
         changes: $state.snapshot(kept),
         preferences: $state.snapshot(keptPrefs),
       });
+      // Leave first: with the draft cleared on the check screen, it would go looking for it.
+      navigate("/", { replace: true });
       drafts.voice = null;
       showNotice("Stock updated.");
-      navigate("/", { replace: true });
     } catch (err) {
       error = errorMessage(err);
       applying = false;
@@ -91,9 +92,20 @@
     document.getElementById(ask ? "keep-update" : "discard-update")?.focus();
   }
 
-  function cancel() {
-    drafts.voice = null;
+  let discarding = $state(false);
+
+  async function cancel() {
+    discarding = true;
+    error = "";
+    try {
+      await api.discardDraft(draft.id);
+    } catch (err) {
+      error = errorMessage(err);
+      discarding = false;
+      return;
+    }
     navigate("/", { replace: true });
+    drafts.voice = null;
   }
 </script>
 
@@ -146,7 +158,7 @@
                 <div class="min-w-0 {dropped ? 'opacity-60' : ''}">
                   <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span class="tag {ACTION_TONE[change.action]}">{ACTION_LABEL[change.action]}</span>
-                    <span class="text-[1.0625rem] leading-snug font-bold {change.action === 'remove' || dropped ? 'line-through' : ''}">{change.name}</span>
+                    <span class="cap inline-block text-[1.0625rem] leading-snug font-bold {change.action === 'remove' || dropped ? 'line-through' : ''}">{change.name}</span>
                     {#if change.brand}<span class="t-meta">{change.brand}</span>{/if}
                     {#if dropped}<span class="t-label">Left out</span>{/if}
                   </div>
@@ -258,8 +270,8 @@
           {#if confirmingDiscard}
             <div class="grid w-full grid-cols-2 items-center gap-2 @min-[40rem]/main:flex @min-[40rem]/main:w-auto" role="group" aria-label="Discard this update?">
               <p class="col-span-2 text-[0.9375rem] font-bold @min-[40rem]/main:mr-2">Discard this update?</p>
-              <Button id="keep-update" disabled={applying || correcting} onclick={() => askDiscard(false)}>Keep it</Button>
-              <Button variant="danger" disabled={applying || correcting} onclick={cancel}>Discard</Button>
+              <Button id="keep-update" disabled={applying || correcting || discarding} onclick={() => askDiscard(false)}>Keep it</Button>
+              <Button variant="danger" busy={discarding} disabled={applying || correcting} onclick={cancel}>Discard</Button>
             </div>
           {:else}
             <Button id="discard-update" variant="quiet" disabled={applying || correcting} onclick={() => askDiscard(true)}>Discard</Button>
@@ -268,7 +280,7 @@
             variant="primary"
             class="min-w-0 flex-1 @min-[40rem]/main:ml-auto @min-[40rem]/main:flex-none @min-[40rem]/main:min-w-64"
             busy={applying}
-            disabled={total === 0 || correcting}
+            disabled={total === 0 || correcting || discarding}
             onclick={apply}
           >
             {total === 0 ? "Nothing to apply" : `Apply ${total} ${total === 1 ? "change" : "changes"}`}

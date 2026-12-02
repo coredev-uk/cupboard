@@ -306,7 +306,7 @@
                   <input type="checkbox" class="check" checked onchange={() => tick(line.key, false)} aria-label="Bought {line.name}" />
                 </label>
                 <div class="min-w-0">
-                  <p class="text-ink2 font-bold">{line.name}</p>
+                  <p class="cap text-ink2 font-bold">{line.name}</p>
                   {#if line.product}<p class="t-meta truncate">{line.product.title}</p>{/if}
                 </div>
                 <span class="text-ink2">{#if total !== null}{pounds(total)}{:else}<span class="t-meta">No price</span>{/if}</span>
