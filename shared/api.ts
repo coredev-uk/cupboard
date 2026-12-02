@@ -103,6 +103,15 @@ export interface DraftApply {
   preferences: PreferenceChange[];
 }
 
+/**
+ * POST /api/transcribe, the raw recording as the body with its type as Content-Type (audio/mp4,
+ * audio/webm, audio/ogg, audio/wav, audio/mpeg or audio/aac; at most 10 MB) → Transcript. The text
+ * goes into the Tell Cupboard box like typed text; it is empty when nothing was heard.
+ */
+export interface Transcript {
+  text: string;
+}
+
 // ── Meal suggestions ─────────────────────────────────────────────────────────────────────────
 
 export type IdeaSource = "mealie" | "web" | "ai";

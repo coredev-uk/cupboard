@@ -43,6 +43,11 @@ export interface AskResult<T> {
 export interface Ai {
   model: string;
   ask<T extends z.ZodType>(options: AskOptions<T>): Promise<AskResult<z.infer<T>>>;
+  /**
+   * Speech to text. `format` is the container (m4a, webm, ogg, wav, mp3, aac); `prompt` names
+   * words the recording is likely to hold, so they're spelt right.
+   */
+  transcribe(audio: Uint8Array, format: string, prompt: string): Promise<string>;
 }
 
 /**
@@ -185,6 +190,41 @@ export function createOpenRouter(config: Config["openRouter"]): Ai {
         console.warn(`${name}: the web search returned no citations`);
       }
       return { value: result.data, citations };
+    },
+
+    async transcribe(audio, format, prompt) {
+      if (!config.apiKey) {
+        throw new AiError("OPENROUTER_API_KEY is not set, so Cupboard can't transcribe.", 503);
+      }
+      let response: Response;
+      try {
+        response = await fetch(`${config.baseUrl}/audio/transcriptions`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${config.apiKey}`,
+            "Content-Type": "application/json",
+            "X-Title": "Cupboard",
+          },
+          body: JSON.stringify({
+            model: config.transcribeModel,
+            input_audio: { data: Buffer.from(audio).toString("base64"), format },
+            language: "en",
+            prompt,
+          }),
+          signal: AbortSignal.timeout(60_000),
+        });
+      } catch (error) {
+        throw new AiError(`Couldn't reach OpenRouter: ${(error as Error).message}`);
+      }
+      const data = (await response.json().catch(() => ({}))) as {
+        text?: string;
+        error?: { message?: string };
+      };
+      if (!response.ok) {
+        const reason = data.error?.message ?? response.statusText;
+        throw new AiError(`OpenRouter couldn't transcribe that (${response.status}): ${reason}`);
+      }
+      return (data.text ?? "").trim();
     },
   };
 }

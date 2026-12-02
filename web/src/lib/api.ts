@@ -17,6 +17,7 @@ import type {
   ShoppingList,
   StockResponse,
   Suggestions,
+  Transcript,
 } from "@shared/api";
 
 /** AI calls and Mealie imports are slow; anything past this has gone wrong. */
@@ -37,14 +38,17 @@ export function errorMessage(err: unknown): string {
   return "Something went wrong. Try again.";
 }
 
+/** JSON for objects; a Blob (a recording) goes as it is, typed by its own MIME type. */
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   const signal = AbortSignal.timeout(TIMEOUT_MS);
+  const raw = body instanceof Blob;
   try {
     res = await fetch(`/api${path}`, {
       method,
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers:
+        body === undefined ? undefined : { "content-type": raw ? body.type : "application/json" },
+      body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
       signal,
     });
   } catch {
@@ -90,6 +94,7 @@ export const api = {
 
   // Voice
   voice: (text: string) => post<Draft>("/voice", { text }),
+  transcribe: (recording: Blob) => post<Transcript>("/transcribe", recording),
   correctVoice: (id: number, text: string, edited: DraftApply) =>
     post<Draft>(`/voice/${id}/correct`, { text, changes: edited.changes, preferences: edited.preferences }),
   applyVoice: (id: number, apply: DraftApply) => post<{ items: Item[] }>(`/voice/${id}/apply`, apply),

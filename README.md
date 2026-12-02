@@ -32,7 +32,7 @@ Stock is loose by design: every item is Plenty, Low or Gone, never an exact quan
 | Surface | What Cupboard does |
 | --- | --- |
 | Stock | Items by fridge, freezer and cupboard, with what is near its use-by date first. A level is one tap; tapping an item edits it |
-| Tell Cupboard | Type or dictate "two tins of chickpeas, half a bag of rice, chicken thighs use by Friday, out of milk". An AI model turns it into changes, merges them into the items already there, and shows them for a check before anything is saved. Corrections can be said too ("no, the rice is nearly gone"), and so can preferences ("I don't like olives") |
+| Tell Cupboard | Type, dictate, or tap the mic and say "two tins of chickpeas, half a bag of rice, chicken thighs use by Friday, out of milk". A recording is transcribed on the server (OpenRouter speech-to-text, steered by the names already in stock) and lands in the box to check. An AI model turns it into changes, merges them into the items already there, and shows them for a check before anything is saved. Corrections can be said too ("no, the rice is nearly gone"), and so can preferences ("I don't like olives") |
 | Cook | "What can I make?", with an optional hint ("something quick"), gives three ideas from what is in: one from the Mealie library, a recipe page from the web, or one the AI writes. Each shows what it uses from stock and a short "you might need" note. Picking one saves it to Mealie: web recipes through Mealie's own importer, written ones through its API |
 | Cooked | Marking a planned meal cooked proposes the new level of everything it used (chicken thighs: Plenty to Gone, rice: Plenty to Low). Confirm it, adjust it, or correct it in words ("I used the whole bag of spinach") |
 | List | Everything Low or Gone, plus what planned meals need, for the shop chosen in Settings, grouped by category with subtotals and an estimated total. Each line links one of the shop's products, found once by an AI web lookup limited to the shop's site and remembered for that item. A link and price can be pasted by hand, and a search of the shop is always one tap away. Ticking lines as bought puts them back to Plenty |
@@ -57,12 +57,13 @@ The image is `ghcr.io/coredev-uk/cupboard:<commit>`: the compiled server and the
 | `DATA_DIR` | `data` (`/data` in the image) | Holds `cupboard.db` |
 | `OPENROUTER_API_KEY` | | An [OpenRouter](https://openrouter.ai) key for every AI call |
 | `OPENROUTER_MODEL` | `anthropic/claude-haiku-5.5` | Any model with structured outputs |
+| `OPENROUTER_TRANSCRIBE_MODEL` | `openai/whisper-large-v3-turbo` | Any OpenRouter speech-to-text model |
 | `MEALIE_URL` | | Where the server reaches Mealie |
 | `MEALIE_PUBLIC_URL` | `MEALIE_URL` | Where browsers reach Mealie, for links |
 | `MEALIE_API_TOKEN` | | From Mealie's profile, API tokens |
 | `TZ` | `Europe/London` | Decides today's date and what counts as a weeknight |
 
-On Haiku 5.5 a parsed update or a set of ideas costs about $0.001. Each web search, for a web recipe or a new item's product, adds about $0.007.
+On Haiku 5.5 a parsed update or a set of ideas costs about $0.001. Each web search, for a web recipe or a new item's product, adds about $0.007. Transcribing a recording with Whisper large-v3 turbo costs about $0.0002 a minute.
 
 </details>
 

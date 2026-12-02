@@ -6,12 +6,20 @@ import type { Mealie, RecipeSummary, SchemaRecipe } from "../server/mealie.ts";
 
 export type Handler = (options: AskOptions<z.ZodType>) => { value: unknown; citations?: Citation[] };
 
-/** Answers each structured call by its response-format name; records every call. */
-export function fakeAi(handlers: Record<string, Handler>): Ai & { calls: AskOptions<z.ZodType>[] } {
+/**
+ * Answers each structured call by its response-format name and every recording with
+ * `transcript`; records every call.
+ */
+export function fakeAi(
+  handlers: Record<string, Handler>,
+  transcript = "",
+): Ai & { calls: AskOptions<z.ZodType>[]; transcribed: { format: string; prompt: string }[] } {
   const calls: AskOptions<z.ZodType>[] = [];
+  const transcribed: { format: string; prompt: string }[] = [];
   return {
     model: "fake/model",
     calls,
+    transcribed,
     async ask<T extends z.ZodType>(options: AskOptions<T>): Promise<AskResult<z.infer<T>>> {
       calls.push(options);
       const handler = handlers[options.name];
@@ -19,6 +27,10 @@ export function fakeAi(handlers: Record<string, Handler>): Ai & { calls: AskOpti
       const { value, citations = [] } = handler(options);
       // The real client validates the same way.
       return { value: options.schema.parse(value), citations };
+    },
+    async transcribe(_audio, format, prompt) {
+      transcribed.push({ format, prompt });
+      return transcript;
     },
   };
 }

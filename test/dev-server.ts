@@ -144,7 +144,7 @@ const ai = fakeAi({
       citations: [url, alt].map((u) => ({ url: u, title: "", content: "" })),
     };
   },
-});
+}, "two tins of chickpeas, out of milk and bought more eggs");
 
 // Real calls take seconds; so do these.
 const ask = ai.ask.bind(ai);
