@@ -1,0 +1,16 @@
+{
+  "worktree": {
+    "setup": ["git config core.hooksPath .githooks", "nix develop -c bun install --frozen-lockfile"]
+  },
+  "scripts": {
+    "check": { "command": "nix develop -c bun run check" },
+    "api": {
+      "type": "service",
+      "command": "PORT=\"$PASEO_PORT\" nix develop -c bun test/dev-server.ts"
+    },
+    "web": {
+      "type": "service",
+      "command": "API_URL=\"$PASEO_SERVICE_API_URL\" nix develop -c bunx vite --config web/vite.config.ts --port \"$PASEO_PORT\" --strictPort"
+    }
+  }
+}
